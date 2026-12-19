@@ -365,7 +365,7 @@ pub fn main(args: std.process.Init.Minimal) void { // MARK: main()
 	};
 	defer modManager.deinit();
 
-	modManager.loadMod("Modding", "Modding.wasm") catch {
+	modManager.loadMod("modding", "Modding.wasm") catch {
 		std.log.err("Failed to load mod Modding", .{});
 		return;
 	};

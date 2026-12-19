@@ -519,12 +519,27 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		try self.loadWorldConfig(arena, dir, worldData);
 		try players.loadPlayerLoginInfo(dir, self.path, worldData.get(usize, "localPlayer") orelse 0);
 
-		try main.assets.loadWorldAssets(arena.print("{s}/saves/{s}/assets/", .{files.cubyzDirStr(), path}), self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
+		main.files.cubyzDir().deleteTree("serverAssets") catch {}; // Delete old assets.
+		var serverAssetsDir = try main.files.cubyzDir().openDir("serverAssets");
+		defer serverAssetsDir.close();
 
-		main.files.cubyzDir().deleteTree("serverModdedAssets") catch {}; // Delete old assets.
+		const saveAssets = arena.print("{s}/saves/{s}/assets/", .{files.cubyzDirStr(), path});
+		var saveDir = try main.files.cubyzDir().openIterableDir(saveAssets);
+		defer saveDir.close();
+		var walker = saveDir.walk(main.stackAllocator);
+		defer walker.deinit();
+		while (try walker.next(main.io)) |entry| {
+			if (entry.kind == .file) {
+				if (std.Io.Dir.path.dirname(entry.path)) |sub_dir| {
+					try serverAssetsDir.makePath(sub_dir);
+				}
+				try entry.dir.copyFile(entry.basename, serverAssetsDir.dir, entry.path, main.io, .{});
+			}
+		}
+
 		try server.modManager.loadModStage("on_load_assets");
 
-		try main.assets.loadWorldAssets(arena.print("{s}/serverModdedAssets", .{files.cubyzDirStr()}), self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
+		try main.assets.loadWorldAssets(arena.print("{s}/serverAssets", .{files.cubyzDirStr()}), self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
 
 		errdefer main.assets.unloadAssets();
 		// Store the block palette now that everything is loaded.

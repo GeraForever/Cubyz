@@ -120,11 +120,7 @@ pub const handshake = struct { // MARK: handshake
 					main.files.cubyzDir().deleteTree("serverAssets") catch {}; // Delete old assets.
 					var dir = try main.files.cubyzDir().openDir("serverAssets");
 					defer dir.close();
-					try utils.compression.unpack(dir, try reader.readSliceWithSize());
-					main.files.cubyzDir().deleteTree("moddedAssets") catch {}; // Delete old assets.
-					var moddedAssetsDir = try main.files.cubyzDir().openDir("moddedAssets");
-					defer moddedAssetsDir.close();
-					try utils.compression.unpack(moddedAssetsDir, reader.remaining);
+					try utils.compression.unpack(dir, reader.remaining);
 				},
 				.serverData => {
 					handshakeZon = ZonElement.parseFromString(main.stackAllocator, null, reader.remaining);
@@ -204,27 +200,14 @@ pub const handshake = struct { // MARK: handshake
 						if (conn.user.?.state != .awaitingReloadVerified) return error.KeysNotVerified;
 					}
 					{
-						const path = main.stackAllocator.print("saves/{s}/assets/", .{main.server.world.?.path});
-						defer main.stackAllocator.free(path);
-						var dir = try main.files.cubyzDir().openIterableDir(path);
+						var dir = try main.files.cubyzDir().openIterableDir("serverAssets");
 						defer dir.close();
 						var compressed_writer = try std.Io.Writer.Allocating.initCapacity(main.stackAllocator.allocator, 16);
 						defer compressed_writer.deinit();
+						try compressed_writer.writer.writeByte(@backingInt(Connection.HandShakeState.assets));
 						try utils.compression.pack(dir, &compressed_writer.writer);
 
-						var moddedAssetsDir = try main.files.cubyzDir().openIterableDir("serverModdedAssets");
-						defer moddedAssetsDir.close();
-						var modding_compressed_writer = try std.Io.Writer.Allocating.initCapacity(main.stackAllocator.allocator, 16);
-						defer modding_compressed_writer.deinit();
-						try utils.compression.pack(moddedAssetsDir, &modding_compressed_writer.writer);
-
-						var binaryWriter = utils.BinaryWriter.init(main.stackAllocator);
-						defer binaryWriter.deinit();
-						binaryWriter.writeInt(u8, @backingInt(Connection.HandShakeState.assets));
-						binaryWriter.writeSliceWithSize(compressed_writer.written());
-						binaryWriter.writeSlice(modding_compressed_writer.written());
-
-						conn.send(.secure, id, binaryWriter.data.items);
+						conn.send(.secure, id, compressed_writer.written());
 					}
 					conn.handShakeState.store(.assets, .monotonic);
 

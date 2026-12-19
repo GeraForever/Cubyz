@@ -51,16 +51,6 @@ pub const Mod = struct {
             out.* = arg.toVal(self.memory_mode);
         }
 
-        std.log.debug(
-            "Mod: {any}, Store: 0x{x}, Context: 0x{x}, Func store_id: {d}",
-            .{
-                self,
-                @intFromPtr(self.store),
-                @intFromPtr(self.context),
-                func.store_id,
-            },
-        );
-
         try wrapError(c.wasmtime_func_call(self.context, func, params.ptr, params.len, results.ptr, results.len, &trap), trap);
 
         var rets: [ret_typs.len]Val = undefined;
@@ -435,7 +425,7 @@ fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
     _ = env;
     _ = rets;
 
-    const path = mod.readSlice(args[0].ptr, args[1].ptr) orelse {
+    var path = mod.readSlice(args[0].ptr, args[1].ptr) orelse {
         const msg = "load_asset: invalid path pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
     };
@@ -447,8 +437,38 @@ fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 
     std.log.info("Loaded asset '{s}' ({d} bytes)\n", .{path, data.len});
 
-    const joined_path = std.Io.Dir.path.resolveAllocPosix(main.globalAllocator.allocator, &.{"serverModdingAssets", mod.name, path}) catch unreachable;
-    defer main.globalAllocator.free(joined_path);
+    path = std.mem.trimStart(u8, path, "/\\");
+
+    const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{ "serverAssets", mod.name }) catch unreachable;
+    defer main.stackAllocator.free(basePath);
+
+    const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, path}) catch unreachable;
+    defer main.stackAllocator.free(joinedPath);
+
+    if (!std.mem.startsWith(u8, joinedPath, basePath)) {
+        const msg = "load_asset: invalid path";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    }
+
+    if (!std.Io.Dir.path.isSep(joinedPath[0]) and !std.Io.Dir.path.isSep(joinedPath[basePath.len])) {
+        const msg = "load_asset: invalid path";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    }
+
+    var splitter = std.mem.splitBackwardsScalar(u8, joinedPath, '/');
+    _ = splitter.first();
+
+    main.files.cubyzDir().makePath(splitter.rest()) catch |err |{
+        const msg = main.stackAllocator.print("load_asset: failed to create file path: {s}", .{@errorName(err)});
+        defer main.stackAllocator.free(msg);
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    };
+
+    main.files.cubyzDir().write(joinedPath, data) catch |err |{
+        const msg = main.stackAllocator.print("load_asset: failed to write to file: {s}", .{@errorName(err)});
+        defer main.stackAllocator.free(msg);
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    };
 
     return null;
 }

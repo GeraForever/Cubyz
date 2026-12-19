@@ -386,11 +386,8 @@ pub const World = struct { // MARK: World
 
 		const path = main.stackAllocator.print("{s}/serverAssets", .{main.files.cubyzDirStr()});
 		defer main.stackAllocator.free(path);
+
 		try assets.loadWorldAssets(path, self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
-	
-		const moddedAssetsPath = main.stackAllocator.print("{s}/moddedAssets", .{main.files.cubyzDirStr()});
-		defer main.stackAllocator.free(moddedAssetsPath);
-		try assets.loadWorldAssets(moddedAssetsPath, self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
 
 		player.id = @fromBackingInt(zon.get(u32, "player_id") orelse @backingInt(main.entity.Entity.noValue));
 		player.inventory = ClientInventory.init(main.globalAllocator, player.inventorySize, .serverShared, .{.playerInventory = player.id}, .{});

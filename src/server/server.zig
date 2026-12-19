@@ -582,7 +582,6 @@ var userDeinitList: main.utils.ConcurrentQueue(*User) = undefined;
 var userConnectList: main.utils.ConcurrentQueue(*User) = undefined;
 
 pub var modManager: ModManager = undefined;
-pub var moddedAssets: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
 
 pub var connectionManager: *ConnectionManager = undefined;
 
@@ -603,7 +602,7 @@ fn init(name: []const u8, singlePlayerPort: ?u16, mode: ServerWorld.Mode) void {
 		@panic("Could not initialize mod manager");
 	};
 
-	modManager.loadMod("Modding", "Modding.wasm") catch {
+	modManager.loadMod("modding", "Modding.wasm") catch {
 		std.log.err("Failed to load mod Modding", .{});
 		@panic("Could not load mod Modding");
 	};
@@ -657,11 +656,6 @@ fn deinit() void {
 
 	connectionManager.pause();
 
-	for (moddedAssets.keys(), moddedAssets.values()) |path, data| {
-		main.globalAllocator.free(path);
-		main.globalAllocator.free(data);
-	}
-	moddedAssets.deinit(main.globalAllocator.allocator);
 	modManager.deinit();
 
 	main.threadPool.unschedulePlayers();
