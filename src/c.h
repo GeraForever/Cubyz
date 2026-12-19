@@ -72,3 +72,8 @@
 
 // file save/open dialog
 #include <tinyfiledialogs.h>
+
+// wasm
+#include <wasm.h>
+#include <wasi.h>
+#include <wasmtime.h>

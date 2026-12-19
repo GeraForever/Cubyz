@@ -1,6 +1,8 @@
 const std = @import("std");
+const c = @import("c");
 
 const main = @import("main");
+const Mod = main.wasm.Mod;
 const Blueprint = main.blueprint.Blueprint;
 const Mask = main.blueprint.Mask;
 const Pattern = main.blueprint.Pattern;
@@ -36,7 +38,17 @@ pub const Command = struct {
 	permissionPath: []const u8,
 };
 
+pub const WasmCommand = struct {
+	exec: c.wasmtime_func_t,
+	mod: *Mod,
+	name: []const u8,
+	description: []const u8,
+	usage: []const u8,
+	permissionPath: []const u8,
+};
+
 pub var commands: std.StringHashMap(Command) = undefined;
+pub var wasm_commands: std.StringHashMap(WasmCommand) = undefined;
 
 fn initExecutionFn(comptime name: []const u8) *const fn (args: []const u8, source: Source) void {
 	const ArgPaser = main.argparse.Parser(@field(commandList, name).Args, .{.commandName = name});
@@ -56,6 +68,7 @@ fn initExecutionFn(comptime name: []const u8) *const fn (args: []const u8, sourc
 
 pub fn init() void {
 	commands = .init(main.globalAllocator.allocator);
+	wasm_commands = .init(main.globalAllocator.allocator);
 	inline for (@typeInfo(commandList).@"struct".decl_names) |decl| {
 		commands.put(decl, .{
 			.name = decl,
@@ -70,6 +83,15 @@ pub fn init() void {
 
 pub fn deinit() void {
 	commands.deinit();
+	var iter = wasm_commands.iterator();
+	while (iter.next()) |entry| {
+		main.globalAllocator.free(entry.key_ptr.*);
+		main.globalAllocator.free(entry.value_ptr.name);
+		main.globalAllocator.free(entry.value_ptr.description);
+		main.globalAllocator.free(entry.value_ptr.usage);
+		main.globalAllocator.free(entry.value_ptr.permissionPath);
+	}
+	wasm_commands.deinit();
 }
 
 pub fn execute(msg: []const u8, source: Source) void {
@@ -82,9 +104,41 @@ pub fn execute(msg: []const u8, source: Source) void {
 		}
 		source.sendMessage("#00ff00Executing Command /{s}", .{msg});
 		cmd.exec(msg[@min(end + 1, msg.len)..], source);
+	} else if (wasm_commands.get(command)) |cmd| {
+		if (!source.hasPermission(cmd.permissionPath)) {
+			source.sendMessage("#ff0000No permission to use Command \"{s}\"", .{command});
+			return;
+		}
+		source.sendMessage("#00ff00Executing Command /{s}", .{msg});
+
+		const data = msg[@min(end + 1, msg.len)..];
+		const allocation = cmd.mod.alloc(data.len) catch |err| {
+			std.log.err("Failed to allocate command data: {s}", .{@errorName(err)});
+			return;
+		};
+		defer cmd.mod.free(allocation) catch |err| {
+			std.log.err("Failed to free command data: {s}", .{@errorName(err)});
+		};
+		cmd.mod.copy(allocation, data);
+
+		_ = cmd.mod.call(&cmd.exec, &.{.{.ptr = allocation.ptr}, .{.ptr = allocation.len}}, &.{}) catch {
+			std.log.err("Failed to run command: {s}", .{command});
+			return;
+		};
 	} else {
 		source.sendMessage("#ff0000Unrecognized Command \"{s}\"", .{command});
 	}
+}
+
+pub fn registerCommandCallback(name: []const u8, desc: []const u8, usage: []const u8, perm: []const u8, func: c.wasmtime_func_t, mod: *Mod) void {
+	wasm_commands.put(main.globalAllocator.dupe(u8, name), .{
+		.name = main.globalAllocator.dupe(u8, name),
+		.description = main.globalAllocator.dupe(u8, desc),
+		.usage = main.globalAllocator.dupe(u8, usage),
+		.exec = func,
+		.mod = mod,
+		.permissionPath = main.globalAllocator.dupe(u8, perm),
+	}) catch unreachable;
 }
 
 pub const Coordinate = union(enum) {

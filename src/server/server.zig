@@ -19,6 +19,7 @@ const Mask = main.blueprint.Mask;
 const NeverFailingAllocator = main.heap.NeverFailingAllocator;
 const CircularBufferQueue = main.utils.CircularBufferQueue;
 const sync = main.sync;
+const ModManager = main.wasm.ModManager;
 
 pub const BlockUpdateSystem = @import("BlockUpdateSystem.zig");
 pub const world_zig = @import("world.zig");
@@ -580,6 +581,9 @@ var users: main.ListManaged(*User) = undefined;
 var userDeinitList: main.utils.ConcurrentQueue(*User) = undefined;
 var userConnectList: main.utils.ConcurrentQueue(*User) = undefined;
 
+pub var modManager: ModManager = undefined;
+pub var moddedAssets: std.StringArrayHashMapUnmanaged([]const u8) = .empty;
+
 pub var connectionManager: *ConnectionManager = undefined;
 
 pub var running: std.atomic.Value(bool) = .init(false);
@@ -593,6 +597,27 @@ fn init(name: []const u8, singlePlayerPort: ?u16, mode: ServerWorld.Mode) void {
 	main.heap.allocators.createWorldArena();
 	std.debug.assert(world == null); // There can only be one world.
 	command.init();
+
+	modManager = ModManager.init(main.globalAllocator, .server) catch |err| {
+		std.log.err("Failed to initialize mod manager: {s}", .{@errorName(err)});
+		@panic("Could not initialize mod manager");
+	};
+
+	modManager.loadMod("Modding", "Modding.wasm") catch {
+		std.log.err("Failed to load mod Modding", .{});
+		@panic("Could not load mod Modding");
+	};
+
+	modManager.loadMod("othermod", "othermod.wasm") catch {
+		std.log.err("Failed to load mod Modding", .{});
+		@panic("Could not load mod Modding");
+	};
+
+	modManager.loadModStage("on_register_commands") catch |err| {
+		std.log.err("Failed to register commands: {s}", .{@errorName(err)});
+		@panic("Could not register commands.");
+	};
+
 	users = .init(main.globalAllocator);
 	lastTime = main.timestamp();
 
@@ -631,6 +656,13 @@ fn deinit() void {
 	defer main.threadPool.@"continue"();
 
 	connectionManager.pause();
+
+	for (moddedAssets.keys(), moddedAssets.values()) |path, data| {
+		main.globalAllocator.free(path);
+		main.globalAllocator.free(data);
+	}
+	moddedAssets.deinit(main.globalAllocator.allocator);
+	modManager.deinit();
 
 	main.threadPool.unschedulePlayers();
 

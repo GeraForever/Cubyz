@@ -207,7 +207,7 @@ pub const handshake = struct { // MARK: handshake
 						var writer = try std.Io.Writer.Allocating.initCapacity(main.stackAllocator.allocator, 16);
 						defer writer.deinit();
 						try writer.writer.writeByte(@backingInt(Connection.HandShakeState.assets));
-						try utils.compression.pack(dir, &writer.writer);
+						try utils.compression.packWithVirtual(dir, main.server.moddedAssets.keys(), main.server.moddedAssets.values(), &writer.writer);
 						conn.send(.secure, id, writer.written());
 					}
 					conn.handShakeState.store(.assets, .monotonic);
