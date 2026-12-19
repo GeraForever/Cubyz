@@ -31,9 +31,12 @@ pub const compression = struct { // MARK: compression
 		return try decompressor.reader.readSliceShort(buf);
 	}
 
-	fn packDir(sourceDir: main.files.Dir, writer: *std.Io.Writer) !void {
+	pub fn pack(sourceDir: main.files.Dir, writer: *std.Io.Writer) !void {
+		var buffer: [65536]u8 = undefined;
+		var comp = try std.compress.flate.Compress.init(writer, &buffer, .raw, .default);
 		var walker = sourceDir.walk(main.stackAllocator);
 		defer walker.deinit();
+
 		while (try walker.next(main.io)) |entry| {
 			if (entry.kind == .file) {
 				var relPath: []const u8 = entry.path;
@@ -47,45 +50,36 @@ pub const compression = struct { // MARK: compression
 				};
 				var len: [4]u8 = undefined;
 				std.mem.writeInt(u32, &len, @as(u32, @intCast(relPath.len)), endian);
-				_ = try writer.writeAll(&len);
-				_ = try writer.writeAll(relPath);
+				_ = try comp.writer.writeAll(&len);
+				_ = try comp.writer.writeAll(relPath);
 
 				const fileData = try sourceDir.read(main.stackAllocator, relPath);
 				defer main.stackAllocator.free(fileData);
 
 				std.mem.writeInt(u32, &len, @as(u32, @intCast(fileData.len)), endian);
-				_ = try writer.writeAll(&len);
-				_ = try writer.writeAll(fileData);
+				_ = try comp.writer.writeAll(&len);
+				_ = try comp.writer.writeAll(fileData);
 			}
 		}
-	}
-
-	pub fn pack(sourceDir: main.files.Dir, writer: *std.Io.Writer) !void {
-		var buffer: [65536]u8 = undefined;
-		var comp = try std.compress.flate.Compress.init(writer, &buffer, .raw, .default);
-
-		try packDir(sourceDir, &comp.writer);
 
 		try comp.finish();
 		try comp.writer.flush();
 		try writer.flush();
 	}
 
-	pub fn packWithVirtual(sourceDir: main.files.Dir, virtual_fs_paths: []const []const u8, virtual_fs_data: []const []const u8, writer: *std.Io.Writer) !void {
+	pub fn packVirtual(virtual_paths: []const []const u8, virtual_files: []const []const u8, writer: *std.Io.Writer) !void {
 		var buffer: [65536]u8 = undefined;
 		var comp = try std.compress.flate.Compress.init(writer, &buffer, .raw, .default);
 
-		try packDir(sourceDir, &comp.writer);
-
-		for (virtual_fs_paths, virtual_fs_data) |path, data| {
+		for (virtual_paths, virtual_files) |relPath, fileData| {
 			var len: [4]u8 = undefined;
-			std.mem.writeInt(u32, &len, @as(u32, @intCast(path.len)), endian);
+			std.mem.writeInt(u32, &len, @as(u32, @intCast(relPath.len)), endian);
 			_ = try comp.writer.writeAll(&len);
-			_ = try comp.writer.writeAll(path);
+			_ = try comp.writer.writeAll(relPath);
 
-			std.mem.writeInt(u32, &len, @as(u32, @intCast(data.len)), endian);
+			std.mem.writeInt(u32, &len, @as(u32, @intCast(fileData.len)), endian);
 			_ = try comp.writer.writeAll(&len);
-			_ = try comp.writer.writeAll(data);
+			_ = try comp.writer.writeAll(fileData);
 		}
 
 		try comp.finish();

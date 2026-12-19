@@ -447,11 +447,8 @@ fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 
     std.log.info("Loaded asset '{s}' ({d} bytes)\n", .{path, data.len});
 
-    const joined_path = std.Io.Dir.path.join(main.globalAllocator.allocator, &.{mod.name, path}) catch unreachable;
-    if (builtin.os.tag == .windows) {
-        std.mem.replaceScalar(u8, joined_path, '\\', '/');
-    }
-    main.server.moddedAssets.put(main.globalAllocator.allocator, joined_path, main.globalAllocator.dupe(u8, data)) catch unreachable;
+    const joined_path = std.Io.Dir.path.resolveAllocPosix(main.globalAllocator.allocator, &.{"serverModdingAssets", mod.name, path}) catch unreachable;
+    defer main.globalAllocator.free(joined_path);
 
     return null;
 }

@@ -120,7 +120,11 @@ pub const handshake = struct { // MARK: handshake
 					main.files.cubyzDir().deleteTree("serverAssets") catch {}; // Delete old assets.
 					var dir = try main.files.cubyzDir().openDir("serverAssets");
 					defer dir.close();
-					try utils.compression.unpack(dir, reader.remaining);
+					try utils.compression.unpack(dir, try reader.readSliceWithSize());
+					main.files.cubyzDir().deleteTree("moddedAssets") catch {}; // Delete old assets.
+					var moddedAssetsDir = try main.files.cubyzDir().openDir("moddedAssets");
+					defer moddedAssetsDir.close();
+					try utils.compression.unpack(moddedAssetsDir, reader.remaining);
 				},
 				.serverData => {
 					handshakeZon = ZonElement.parseFromString(main.stackAllocator, null, reader.remaining);
@@ -204,11 +208,23 @@ pub const handshake = struct { // MARK: handshake
 						defer main.stackAllocator.free(path);
 						var dir = try main.files.cubyzDir().openIterableDir(path);
 						defer dir.close();
-						var writer = try std.Io.Writer.Allocating.initCapacity(main.stackAllocator.allocator, 16);
-						defer writer.deinit();
-						try writer.writer.writeByte(@backingInt(Connection.HandShakeState.assets));
-						try utils.compression.packWithVirtual(dir, main.server.moddedAssets.keys(), main.server.moddedAssets.values(), &writer.writer);
-						conn.send(.secure, id, writer.written());
+						var compressed_writer = try std.Io.Writer.Allocating.initCapacity(main.stackAllocator.allocator, 16);
+						defer compressed_writer.deinit();
+						try utils.compression.pack(dir, &compressed_writer.writer);
+
+						var moddedAssetsDir = try main.files.cubyzDir().openIterableDir("serverModdedAssets");
+						defer moddedAssetsDir.close();
+						var modding_compressed_writer = try std.Io.Writer.Allocating.initCapacity(main.stackAllocator.allocator, 16);
+						defer modding_compressed_writer.deinit();
+						try utils.compression.pack(moddedAssetsDir, &modding_compressed_writer.writer);
+
+						var binaryWriter = utils.BinaryWriter.init(main.stackAllocator);
+						defer binaryWriter.deinit();
+						binaryWriter.writeInt(u8, @backingInt(Connection.HandShakeState.assets));
+						binaryWriter.writeSliceWithSize(compressed_writer.written());
+						binaryWriter.writeSlice(modding_compressed_writer.written());
+
+						conn.send(.secure, id, binaryWriter.data.items);
 					}
 					conn.handShakeState.store(.assets, .monotonic);
 

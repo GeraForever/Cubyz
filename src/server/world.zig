@@ -520,7 +520,11 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		try players.loadPlayerLoginInfo(dir, self.path, worldData.get(usize, "localPlayer") orelse 0);
 
 		try main.assets.loadWorldAssets(arena.print("{s}/saves/{s}/assets/", .{files.cubyzDirStr(), path}), self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
+
+		main.files.cubyzDir().deleteTree("serverModdedAssets") catch {}; // Delete old assets.
 		try server.modManager.loadModStage("on_load_assets");
+
+		try main.assets.loadWorldAssets(arena.print("{s}/serverModdedAssets", .{files.cubyzDirStr()}), self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
 
 		errdefer main.assets.unloadAssets();
 		// Store the block palette now that everything is loaded.
