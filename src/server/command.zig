@@ -122,7 +122,12 @@ pub fn execute(msg: []const u8, source: Source) void {
 		};
 		cmd.mod.copy(allocation, data);
 
-		_ = cmd.mod.call(&cmd.exec, &.{.{.ptr = allocation.ptr}, .{.ptr = allocation.len}, .{.ptr = cmd.data}}, &.{}) catch {
+		const user_id: u32 = switch (source) {
+			.server => 0,
+			.user => |u| @intCast(u.playerIndex + 1)
+		};
+
+		_ = cmd.mod.call(&cmd.exec, &.{.{.u32 = user_id}, .{.ptr = allocation.ptr}, .{.ptr = allocation.len}, .{.ptr = cmd.data}}, &.{}) catch {
 			std.log.err("Failed to run command: {s}", .{command});
 			return;
 		};

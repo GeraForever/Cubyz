@@ -107,10 +107,11 @@ pub const Mod = struct {
         return data_ptr[0..data_size];
     }
 
-    pub fn readSlice(self: Mod, ptr: u64, len: u64) ?[]const u8 {
-        const mem = self.memory();
-        if (ptr > mem.len or len > mem.len - ptr) return null;
-        return mem[ptr .. ptr + len];
+    pub fn readSlice(self: Mod, ptr: u64, len: u64) !?Allocation {
+        const data_size = c.wasmtime_memory_data_size(self.context, &self.memory_ext);
+        if (ptr > data_size or len > data_size - ptr) return error.IllegalMemory;
+        if (ptr == 0) return null;
+        return .{.ptr = ptr, .len = len};
     }
 
     pub const Allocation = struct {
@@ -127,7 +128,7 @@ pub const Mod = struct {
 
         const data_size = c.wasmtime_memory_data_size(self.context, &self.memory_ext);
         if (ptr > data_size or len > data_size - ptr) {
-            return error.IllegalWasmAllocation;
+            return error.IllegalMemory;
         }
 
         return .{.ptr = ptr, .len = len};
@@ -138,7 +139,11 @@ pub const Mod = struct {
     }
 
     pub fn copy(self: Mod, allocation: Allocation, data: []const u8) void {
-        @memcpy(self.memory()[allocation.ptr..allocation.ptr + allocation.len], data);
+        @memcpy(self.raw(allocation), data);
+    }
+
+    pub fn raw(self: Mod, allocation: Allocation) []u8 {
+        return self.memory()[allocation.ptr..allocation.ptr + allocation.len];
     }
 };
 
@@ -149,7 +154,9 @@ const MemoryMode = enum {
 
 const ValType = enum {
     i32,
+    u32,
     i64,
+    u64,
     f32,
     f64,
     externref,
@@ -159,7 +166,9 @@ const ValType = enum {
     pub fn valtype(self: ValType, memory_mode: MemoryMode) ?*c.wasm_valtype_t {
         return switch (self) {
             .i32 => c.wasm_valtype_new_i32(),
+            .u32 => c.wasm_valtype_new_i32(),
             .i64 => c.wasm_valtype_new_i64(),
+            .u64 => c.wasm_valtype_new_i64(),
             .f32 => c.wasm_valtype_new_f32(),
             .f64 => c.wasm_valtype_new_f64(),
             .externref => c.wasm_valtype_new_externref(),
@@ -174,7 +183,9 @@ const ValType = enum {
 
 const Val = union(ValType) {
     i32: i32,
+    u32: u32,
     i64: i64,
+    u64: u64,
     f32: f32,
     f64: f64,
     externref: c.wasmtime_externref_t,
@@ -184,7 +195,9 @@ const Val = union(ValType) {
     pub fn fromVal(typ: ValType, val: c.wasmtime_val_t) Val {
         return switch (typ) {
             .i32 => .{ .i32 = val.of.i32 },
+            .u32 => .{ .u32 = @bitCast(val.of.i32) },
             .i64 => .{ .i64 = val.of.i64 },
+            .u64 => .{ .u64 = @bitCast(val.of.i64) },
             .f32 => .{ .f32 = val.of.f32 },
             .f64 => .{ .f64 = val.of.f64 },
             .externref => .{ .externref = val.of.externref },
@@ -196,7 +209,9 @@ const Val = union(ValType) {
     pub fn toVal(self: Val, memory_mode: MemoryMode) c.wasmtime_val_t {
         return switch (self) {
             .i32 => |i| .{ .kind = c.WASM_I32, .of = .{ .i32 = i } },
+            .u32 => |i| .{ .kind = c.WASM_I32, .of = .{ .i32 = @bitCast(i) } },
             .i64 => |i| .{ .kind = c.WASM_I64, .of = .{ .i64 = i } },
+            .u64 => |i| .{ .kind = c.WASM_I64, .of = .{ .i64 = @bitCast(i) } },
             .f32 => |f| .{ .kind = c.WASM_F32, .of = .{ .f32 = f } },
             .f64 => |f| .{ .kind = c.WASM_F64, .of = .{ .f64 = f } },
             .externref => |ext| .{ .kind = c.WASM_EXTERNREF, .of = .{ .externref = ext } },
@@ -260,6 +275,7 @@ pub const ModManager = struct {
         try self.defineFunc(&.{.ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr}, &.{}, .server, "register_command", registerCommandCallback);
         try self.defineFunc(&.{.ptr, .ptr}, &.{}, .server, "send_message", sendMessageCallback);
         try self.defineFunc(&.{.ptr, .ptr}, &.{.i32}, .server, "require_module", requireModuleCallback);
+        try self.defineFunc(&.{.u32, .ptr, .ptr}, &.{.u32}, .server, "get_name", getUserNameCallback);
     }
 
     fn defineFunc(self: *ModManager, comptime args: []const ValType, comptime rets: []const ValType, comptime side: Side, comptime name: []const u8, comptime func: Callback) !void {
@@ -473,24 +489,24 @@ fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
     _ = env;
     _ = rets;
 
-    var path = mod.readSlice(args[0].ptr, args[1].ptr) orelse {
+    const path = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
         const msg = "load_asset: invalid path pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+    });
 
-    const data = mod.readSlice(args[2].ptr, args[3].ptr) orelse {
+    const data = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
         const msg = "load_asset: invalid data pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+    });
 
     std.log.info("Loaded asset '{s}' ({d} bytes)\n", .{path, data.len});
 
-    path = std.mem.trimStart(u8, path, "/\\");
+    const trimmedPath = std.mem.trimStart(u8, path, "/\\");
 
     const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{ "serverAssets", mod.name }) catch unreachable;
     defer main.stackAllocator.free(basePath);
 
-    const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, path}) catch unreachable;
+    const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, trimmedPath}) catch unreachable;
     defer main.stackAllocator.free(joinedPath);
 
     if (!std.mem.startsWith(u8, joinedPath, basePath)) {
@@ -525,22 +541,22 @@ fn registerCommandCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
     _ = env;
     _ = rets;
 
-    const name = mod.readSlice(args[0].ptr, args[1].ptr) orelse {
+    const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
         const msg = "register_command: invalid name pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    const desc = mod.readSlice(args[2].ptr, args[3].ptr) orelse {
+    });
+    const desc = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
         const msg = "register_command: invalid desc pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    const usage = mod.readSlice(args[4].ptr, args[5].ptr) orelse {
+    });
+    const usage = mod.raw(mod.readSlice(args[4].ptr, args[5].ptr) catch null orelse {
         const msg = "register_command: invalid usage pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    const perm = mod.readSlice(args[6].ptr, args[7].ptr) orelse {
+    });
+    const perm = mod.raw(mod.readSlice(args[6].ptr, args[7].ptr) catch null orelse {
         const msg = "register_command: invalid perm pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+    });
     const func = mod.getIndirectFunc(args[8].ptr) orelse {
         const msg = "register_command: invalid callback";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -554,10 +570,10 @@ fn sendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
     _ = env;
     _ = rets;
 
-    const message = mod.readSlice(args[0].ptr, args[1].ptr) orelse {
+    const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
         const msg = "load_asset: invalid path pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+    });
     main.server.sendMessage("{s}", .{message});
     return null;
 }
@@ -579,10 +595,10 @@ fn hasCycle(mod: *Mod) bool {
 fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
     _ = env;
 
-    const name = mod.readSlice(args[0].ptr, args[1].ptr) orelse {
+    const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
         const msg = "load_asset: invalid path pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+    });
     
     if (mod.manager.findMod(name)) |required| {
         mod.dependencies.append(mod.allocator, required);
@@ -611,4 +627,25 @@ fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
     const msg = main.stackAllocator.print("require_module: requested module {s} does not exist", .{name});
     defer main.stackAllocator.free(msg);
     return c.wasmtime_trap_new(msg.ptr, msg.len);
+}
+
+fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+    _ = env;
+
+    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+        const msg = "get_name: invalid user index";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    };
+    rets[0] = .{ .u32 = @intCast(user.name.len) };
+
+    const name = mod.readSlice(args[1].ptr, args[2].ptr) catch {
+        const msg = "get_name: invalid path pointer or length";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    } orelse {
+        return null;
+    };
+
+    mod.copy(name, user.name);
+
+    return null;
 }
