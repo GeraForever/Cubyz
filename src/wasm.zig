@@ -134,12 +134,35 @@ pub const Mod = struct {
         return .{.ptr = ptr, .len = len};
     }
 
+    pub fn check(self: Mod, comptime T: type, ptr: u64) !Allocation {
+        if (ptr == 0) {
+            return error.WasmOutOfMemory;
+        }
+
+        const data_size = c.wasmtime_memory_data_size(self.context, &self.memory_ext);
+        if (ptr > data_size or @sizeOf(T) > data_size - ptr) {
+            return error.IllegalMemory;
+        }
+
+        return .{.ptr = ptr, .len = @sizeOf(T)};
+    }
+
     pub fn free(self: Mod, allocation: Allocation) !void {
         _ = try self.call(&self.free_fn, &.{.{.ptr = allocation.ptr}, .{.ptr = allocation.len}}, &.{});
     }
 
     pub fn copy(self: Mod, allocation: Allocation, data: []const u8) void {
         @memcpy(self.raw(allocation), data);
+    }
+
+    pub fn set(self: Mod, comptime T: type, allocation: Allocation, data: T) void {
+        std.debug.assert(allocation.len == @sizeOf(T));
+
+        const Int = @Int(.unsigned, @bitSizeOf(T));
+        const bits: Int = @bitCast(data);
+        const bytes = std.mem.nativeToLittle(Int, bits);
+
+        @memcpy(self.raw(allocation), std.mem.asBytes(&bytes));
     }
 
     pub fn raw(self: Mod, allocation: Allocation) []u8 {
@@ -275,7 +298,13 @@ pub const ModManager = struct {
         try self.defineFunc(&.{.ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr}, &.{}, .server, "register_command", registerCommandCallback);
         try self.defineFunc(&.{.ptr, .ptr}, &.{}, .server, "send_message", sendMessageCallback);
         try self.defineFunc(&.{.ptr, .ptr}, &.{.i32}, .server, "require_module", requireModuleCallback);
-        try self.defineFunc(&.{.u32, .ptr, .ptr}, &.{.u32}, .server, "get_name", getUserNameCallback);
+        try self.defineFunc(&.{.u32, .ptr, .ptr}, &.{.u32}, .server, "user_get_name", getUserNameCallback);
+
+        try self.defineFunc(&.{.u32, .ptr, .ptr, .ptr}, &.{}, .server, "user_get_position", userGetPositionCallback);
+        try self.defineFunc(&.{.u32, .f64, .f64, .f64}, &.{}, .server, "user_teleport", userTeleportCallback);
+        try self.defineFunc(&.{.u32, .ptr, .ptr}, &.{}, .server, "user_send_message", userSendMessageCallback);
+
+        try self.defineFunc(&.{.ptr, .ptr}, &.{}, .server, "server_log", serverLogCallback);
     }
 
     fn defineFunc(self: *ModManager, comptime args: []const ValType, comptime rets: []const ValType, comptime side: Side, comptime name: []const u8, comptime func: Callback) !void {
@@ -633,13 +662,13 @@ fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
     _ = env;
 
     const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "get_name: invalid user index";
+        const msg = "user_get_name: invalid user index";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
     };
     rets[0] = .{ .u32 = @intCast(user.name.len) };
 
     const name = mod.readSlice(args[1].ptr, args[2].ptr) catch {
-        const msg = "get_name: invalid path pointer or length";
+        const msg = "user_get_name: invalid path pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
     } orelse {
         return null;
@@ -652,5 +681,75 @@ fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
         user.name[0..copy_len],
     );
 
+    return null;
+}
+
+fn userGetPositionCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+    _ = env;
+    _ = rets;
+
+    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+        const msg = "user_get_position: invalid user index";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    };
+
+    const pos = user.player().pos;
+    for (@as([3]f64, pos), [3]usize{1, 2, 3}) |axis, idx| {
+        const ptr = mod.check(f64, args[idx].ptr) catch {
+            const msg = "user_get_position: invalid position ptr";
+            return c.wasmtime_trap_new(msg.ptr, msg.len);
+        };
+        mod.set(f64, ptr, axis);
+    }
+
+    return null;
+}
+
+fn userTeleportCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+    _ = env;
+    _ = mod;
+    _ = rets;
+
+    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+        const msg = "user_teleport: invalid user index";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    };
+    for ([3]usize{1, 2, 3}) |idx| {
+        if (!std.math.isFinite(args[idx].f64)) {
+            const msg = "user_teleport: coordinates must be finite";
+            return c.wasmtime_trap_new(msg.ptr, msg.len);
+        }
+    }
+
+    main.network.protocols.generic_update.sendTPCoordinates(user.conn, .{args[1].f64, args[2].f64, args[3].f64});
+    return null;
+}
+
+fn userSendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+    _ = env;
+    _ = rets;
+
+    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+        const msg = "user_send_message: invalid user index";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    };
+
+    const message = mod.raw(mod.readSlice(args[1].ptr, args[2].ptr) catch null orelse {
+        const msg = "user_send_message: invalid message pointer or length";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    });
+    user.sendRawMessage(message);
+    return null;
+}
+
+fn serverLogCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+    _ = env;
+    _ = rets;
+
+    const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+        const msg = "server_log: invalid message pointer or length";
+        return c.wasmtime_trap_new(msg.ptr, msg.len);
+    });
+    main.log.server("{s}", .{message});
     return null;
 }
