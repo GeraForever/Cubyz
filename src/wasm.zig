@@ -14,9 +14,17 @@ pub const Mod = struct {
     instance: c.wasmtime_instance_t,
     memory_mode: MemoryMode,
 
-    manager: *ModManager,
     current_state_finished: bool = true,
     children: main.List(*Mod) = .empty,
+    dependencies: main.List(*Mod) = .empty,
+
+    visit_state: enum {
+        unvisited,
+        visiting,
+        done,
+    } = .unvisited,
+
+    manager: *ModManager,
 
     memory_ext: c.wasmtime_memory_t,
 
@@ -27,6 +35,39 @@ pub const Mod = struct {
         c.wasmtime_store_delete(self.store);
         self.allocator.free(self.name);
         self.children.deinit(self.allocator);
+        self.dependencies.deinit(self.allocator);
+    }
+
+    pub fn getIndirectFunc(self: Mod, index: u64) ?c.wasmtime_func_t {
+        var ext: c.wasmtime_extern_t = undefined;
+
+        if (!c.wasmtime_instance_export_get(
+            self.context,
+            &self.instance,
+            "__indirect_function_table".ptr,
+            "__indirect_function_table".len,
+            &ext,
+        ) or ext.kind != c.WASMTIME_EXTERN_TABLE) {
+            return null;
+        }
+
+        var val: c.wasmtime_val_t = undefined;
+
+        if (!c.wasmtime_table_get(self.context, &ext.of.table, index, &val)) {
+            return null;
+        }
+
+        defer c.wasmtime_val_unroot(&val);
+
+        std.debug.print(
+            "Table index: {d}, val: {any}\n",
+            .{ index, val },
+        );
+        if (val.kind != c.WASMTIME_FUNCREF or val.of.funcref.store_id == 0) {
+            return null;
+        }
+
+        return val.of.funcref;
     }
 
     pub fn getExportedFunc(self: Mod, name: []const u8) ?c.wasmtime_func_t {
@@ -82,6 +123,11 @@ pub const Mod = struct {
         const ptr = res[0].ptr;
         if (ptr == 0) {
             return error.WasmOutOfMemory;
+        }
+
+        const data_size = c.wasmtime_memory_data_size(self.context, &self.memory_ext);
+        if (ptr > data_size or len > data_size - ptr) {
+            return error.IllegalWasmAllocation;
         }
 
         return .{.ptr = ptr, .len = len};
@@ -363,6 +409,8 @@ pub const ModManager = struct {
         for (self.mods.items) |mod| {
             mod.current_state_finished = false;
             mod.children.clearRetainingCapacity();
+            mod.dependencies.clearRetainingCapacity();
+            mod.visit_state = .unvisited;
         }
 
         var queue: main.List(*Mod) = .empty;
@@ -493,15 +541,11 @@ fn registerCommandCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
         const msg = "register_command: invalid perm pointer or length";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
     };
-    const callback_name = mod.readSlice(args[8].ptr, args[9].ptr) orelse {
-        const msg = "register_command: invalid callback pointer or length";
+    const func = mod.getIndirectFunc(args[8].ptr) orelse {
+        const msg = "register_command: invalid callback";
         return c.wasmtime_trap_new(msg.ptr, msg.len);
     };
-    const func = mod.getExportedFunc(callback_name) orelse {
-        const msg = "register_command: invalid callback name or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    main.server.command.registerCommandCallback(name, desc, usage, perm, func, mod);
+    main.server.command.registerCommandCallback(name, desc, usage, perm, func, args[9].ptr, mod);
     std.log.info("Registered command: {s}\n", .{name});
     return null;
 }
@@ -518,6 +562,20 @@ fn sendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
     return null;
 }
 
+fn hasCycle(mod: *Mod) bool {
+    if (mod.visit_state == .visiting) return true;
+    if (mod.visit_state == .done) return false;
+
+    mod.visit_state = .visiting;
+
+    for (mod.dependencies.items) |dep| {
+        if (hasCycle(dep)) return true;
+    }
+
+    mod.visit_state = .done;
+    return false;
+}
+
 fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
     _ = env;
 
@@ -527,12 +585,26 @@ fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
     };
     
     if (mod.manager.findMod(name)) |required| {
+        mod.dependencies.append(mod.allocator, required);
+
+        for (mod.manager.mods.items) |entry| {
+            entry.visit_state = .unvisited;
+        }
+
+        if (hasCycle(mod)) {
+            const msg = main.stackAllocator.print(
+                "require_module: circular dependency: {s} requires {s}",
+                .{ mod.name, required.name },
+            );
+            defer main.stackAllocator.free(msg);
+            return c.wasmtime_trap_new(msg.ptr, msg.len);
+        }
+
         if (!required.current_state_finished) {
             required.children.append(required.allocator, mod);
         }
 
-        rets[0] = .{.i32 = @intFromBool(required.current_state_finished)};
-
+        rets[0] = .{ .i32 = @intFromBool(required.current_state_finished) };
         return null;
     }
 

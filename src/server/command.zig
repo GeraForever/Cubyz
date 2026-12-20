@@ -40,6 +40,7 @@ pub const Command = struct {
 
 pub const WasmCommand = struct {
 	exec: c.wasmtime_func_t,
+	data: u64,
 	mod: *Mod,
 	name: []const u8,
 	description: []const u8,
@@ -121,7 +122,7 @@ pub fn execute(msg: []const u8, source: Source) void {
 		};
 		cmd.mod.copy(allocation, data);
 
-		_ = cmd.mod.call(&cmd.exec, &.{.{.ptr = allocation.ptr}, .{.ptr = allocation.len}}, &.{}) catch {
+		_ = cmd.mod.call(&cmd.exec, &.{.{.ptr = allocation.ptr}, .{.ptr = allocation.len}, .{.ptr = cmd.data}}, &.{}) catch {
 			std.log.err("Failed to run command: {s}", .{command});
 			return;
 		};
@@ -130,12 +131,13 @@ pub fn execute(msg: []const u8, source: Source) void {
 	}
 }
 
-pub fn registerCommandCallback(name: []const u8, desc: []const u8, usage: []const u8, perm: []const u8, func: c.wasmtime_func_t, mod: *Mod) void {
+pub fn registerCommandCallback(name: []const u8, desc: []const u8, usage: []const u8, perm: []const u8, func: c.wasmtime_func_t, data: u64, mod: *Mod) void {
 	wasm_commands.put(main.globalAllocator.dupe(u8, name), .{
 		.name = main.globalAllocator.dupe(u8, name),
 		.description = main.globalAllocator.dupe(u8, desc),
 		.usage = main.globalAllocator.dupe(u8, usage),
 		.exec = func,
+		.data = data,
 		.mod = mod,
 		.permissionPath = main.globalAllocator.dupe(u8, perm),
 	}) catch unreachable;
