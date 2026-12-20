@@ -59,10 +59,6 @@ pub const Mod = struct {
 
         defer c.wasmtime_val_unroot(&val);
 
-        std.debug.print(
-            "Table index: {d}, val: {any}\n",
-            .{ index, val },
-        );
         if (val.kind != c.WASMTIME_FUNCREF or val.of.funcref.store_id == 0) {
             return null;
         }

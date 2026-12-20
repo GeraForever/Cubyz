@@ -48,16 +48,6 @@ fn linkLibraries(b: *std.Build, exe: *std.Build.Step.Compile, useLocalDeps: bool
 	exe.root_module.addObjectFile(subPath.path(b, libName(b, "SPIRV-Tools", t)));
 	exe.root_module.addObjectFile(subPath.path(b, libName(b, "SPIRV-Tools-opt", t)));
 
-	// const library = switch (t.os.tag) {
-	// .windows => switch (t.abi) {
-	// .gnu => "libwasmtime.a",
-	// .msvc => "wasmtime.lib",
-	// else => unreachable,
-	// },
-	// .linux, .macos => "libwasmtime.a",
-	// else => unreachable,
-	// };
-	// exe.root_module.addObjectFile(subPath.path(b, library));
 	exe.root_module.addLibraryPath(subPath);
 	exe.root_module.linkSystemLibrary("wasmtime", .{
 		.preferred_link_mode = .static,
