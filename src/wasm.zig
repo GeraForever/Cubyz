@@ -645,7 +645,12 @@ fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
         return null;
     };
 
-    mod.copy(name, user.name);
+    const copy_len = @min(name.len, user.name.len);
+
+    @memcpy(
+        mod.raw(.{ .ptr = name.ptr, .len = copy_len }),
+        user.name[0..copy_len],
+    );
 
     return null;
 }
