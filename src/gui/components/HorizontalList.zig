@@ -15,6 +15,7 @@ const HorizontalList = @This();
 pos: Vec2f,
 size: Vec2f,
 children: main.ListManaged(GuiComponent),
+index: gui.ComponentId = undefined,
 
 pub fn init() *HorizontalList {
 	const self = main.globalAllocator.create(HorizontalList);
@@ -23,10 +24,12 @@ pub fn init() *HorizontalList {
 		.pos = .{0, 0},
 		.size = .{0, 0},
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const HorizontalList) void {
+	gui.unregisterComponent(self.index);
 	for (self.children.items) |*child| {
 		child.deinit();
 	}

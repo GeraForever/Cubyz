@@ -41,6 +41,34 @@ pub var scale: f32 = undefined;
 
 pub var hoveredItemSlot: ?*ItemSlot = null;
 
+pub const ComponentId = enum(u32) {
+	_,
+};
+
+var nextComponentId: u32 = 1;
+
+var components: std.AutoHashMap(
+    ComponentId,
+    GuiComponent,
+) = undefined;
+
+pub fn registerComponent(component: GuiComponent) ComponentId {
+    const id: ComponentId = @enumFromInt(nextComponentId);
+    nextComponentId += 1;
+
+    components.put(id, component) catch unreachable;
+
+    return id;
+}
+
+pub fn getComponent(id: ComponentId) ?GuiComponent {
+    return components.get(id);
+}
+
+pub fn unregisterComponent(id: ComponentId) void {
+    _ = components.remove(id);
+}
+
 const gui_command_queue = struct { // MARK: gui_command_queue
 	const Action = enum {
 		open,
@@ -124,6 +152,8 @@ const gui_command_queue = struct { // MARK: gui_command_queue
 
 pub fn initWindowList() void {
 	gui_command_queue.init();
+	components = .init(main.globalAllocator.allocator);
+	nextComponentId = 1;
 	windowList = .init(main.globalAllocator);
 	hudWindows = .init(main.globalAllocator);
 	openWindows = .init(main.globalAllocator);
@@ -147,6 +177,7 @@ pub fn initWindowList() void {
 }
 
 pub fn deinitWindowList() void {
+	components.deinit();
 	windowList.clearAndFree();
 	hudWindows.deinit();
 	openWindows.deinit();
@@ -155,10 +186,12 @@ pub fn deinitWindowList() void {
 
 var rawWindowLen: usize = 0;
 var rawHudLen: usize = 0;
+var lastComponentId: u32 = 0;
 
 pub fn initWasmWindowList() void {
 	rawWindowLen = windowList.items.len;
 	rawHudLen = hudWindows.items.len;
+	lastComponentId = nextComponentId;
 	main.modManager.loadModStage("on_register_windows") catch |err| {
 		std.log.err("Failed to register wasm windows: {s}", .{@errorName(err)});
 		return;
@@ -187,6 +220,23 @@ pub fn deinitWasmWindowList() void {
 
 	windowList.resizeAssumeCapacity(rawWindowLen);
 	hudWindows.resizeAssumeCapacity(rawHudLen);
+
+	var idsToRemove: main.List(ComponentId) = .empty;
+	defer idsToRemove.deinit(main.globalAllocator);
+
+	var iter = components.iterator();
+
+	while (iter.next()) |entry| {
+		if (@intFromEnum(entry.key_ptr.*) >= lastComponentId) {
+			idsToRemove.append(main.globalAllocator, entry.key_ptr.*);
+		}
+	}
+
+	for (idsToRemove.items) |id| {
+		_ = components.remove(id);
+	}
+
+	nextComponentId = lastComponentId;
 }
 
 pub fn init() void { // MARK: init()
@@ -238,7 +288,7 @@ pub fn deinit() void {
 pub fn save() void { // MARK: save()
 	var guiZon = ZonElement.initObject(main.stackAllocator);
 	defer guiZon.deinit(main.stackAllocator);
-	for (windowList.items, 0..) |window, j| {
+	for (windowList.items) |window| {
 		const windowZon = ZonElement.initObject(main.stackAllocator);
 		for (window.relativePosition, 0..) |relPos, i| {
 			const relPosZon = ZonElement.initObject(main.stackAllocator);

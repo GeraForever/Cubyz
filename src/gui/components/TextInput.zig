@@ -37,6 +37,7 @@ scrollBar: *ScrollBar,
 options: Options,
 lastBlinkTime: std.Io.Timestamp = .fromNanoseconds(0),
 showCursor: bool = true,
+index: gui.ComponentId = undefined,
 
 pub fn globalInit() void {
 	texture = Texture.initFromFile("assets/cubyz/ui/text_input.png");
@@ -69,10 +70,12 @@ pub fn init(pos: Vec2f, maxWidth: f32, maxHeight: f32, text: []const u8, options
 	};
 	self.currentString.appendSlice(text);
 	self.textSize = self.textBuffer.calculateLineBreaks(fontSize, maxWidth - 2*border - scrollBarWidth);
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const TextInput) void {
+	gui.unregisterComponent(self.index);
 	if (gui.selectedTextInput == self) {
 		gui.setSelectedTextInput(null);
 	}

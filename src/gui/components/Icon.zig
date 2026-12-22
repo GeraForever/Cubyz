@@ -15,6 +15,7 @@ const Icon = @This();
 pos: Vec2f,
 size: Vec2f,
 texture: Texture,
+index: gui.ComponentId = undefined,
 
 pub fn init(pos: Vec2f, size: Vec2f, texture: Texture) *Icon {
 	const self = main.globalAllocator.create(Icon);
@@ -23,10 +24,12 @@ pub fn init(pos: Vec2f, size: Vec2f, texture: Texture) *Icon {
 		.pos = pos,
 		.size = size,
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const Icon) void {
+	gui.unregisterComponent(self.index);
 	main.globalAllocator.destroy(self);
 }
 

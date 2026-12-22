@@ -4,6 +4,8 @@ const main = @import("main");
 const vec = main.vec;
 const Vec2f = vec.Vec2f;
 
+const gui = main.gui;
+
 pub const GuiComponent = union(enum) { // MARK: GuiComponent
 	pub const BagSlot = @import("components/BagSlot.zig");
 	pub const Button = @import("components/Button.zig");
@@ -30,6 +32,14 @@ pub const GuiComponent = union(enum) { // MARK: GuiComponent
 	discreteSlider: *DiscreteSlider,
 	textInput: *TextInput,
 	verticalList: *VerticalList,
+
+	pub fn index(self: GuiComponent) gui.ComponentId {
+		switch (self) {
+			inline else => |impl| {
+				return impl.index;
+			}
+		}
+	}
 
 	pub fn deinit(self: GuiComponent) void {
 		switch (self) {

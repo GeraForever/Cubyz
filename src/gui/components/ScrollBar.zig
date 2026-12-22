@@ -24,6 +24,7 @@ currentState: f32,
 button: *Button,
 mouseAnchor: f32 = undefined,
 hidden: bool = false,
+index: gui.ComponentId = undefined,
 
 pub fn globalInit() void {
 	texture = Texture.initFromFile("assets/cubyz/ui/scrollbar.png");
@@ -44,10 +45,12 @@ pub fn init(pos: Vec2f, width: f32, height: f32, initialState: f32) *ScrollBar {
 	};
 	self.button.size = .{width, 16};
 	self.setButtonPosFromValue();
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const ScrollBar) void {
+	gui.unregisterComponent(self.index);
 	self.button.deinit();
 	main.globalAllocator.destroy(self);
 }

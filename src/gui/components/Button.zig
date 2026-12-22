@@ -65,6 +65,7 @@ hovered: bool = false,
 hideBackground: bool = false,
 onAction: main.callbacks.SimpleCallback,
 child: GuiComponent,
+index: gui.ComponentId = undefined,
 
 pub fn globalInit() void {
 	pipeline = graphics.Pipeline.init(
@@ -114,6 +115,7 @@ pub fn initText(pos: Vec2f, width: f32, text: []const u8, options: Options) *But
 		.disabled = options.disabled,
 		.hideBackground = options.hideBackground,
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
@@ -128,10 +130,12 @@ pub fn initIcon(pos: Vec2f, iconSize: Vec2f, iconTexture: Texture, options: Opti
 		.disabled = options.disabled,
 		.hideBackground = options.hideBackground,
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const Button) void {
+	gui.unregisterComponent(self.index);
 	self.child.deinit();
 	main.globalAllocator.destroy(self);
 }

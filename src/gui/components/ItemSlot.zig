@@ -36,6 +36,7 @@ pressed: bool = false,
 renderFrame: bool = true,
 texture: ?Texture,
 mode: Mode,
+index: gui.ComponentId = undefined,
 
 var defaultTexture: Texture = undefined;
 var immutableTexture: Texture = undefined;
@@ -83,10 +84,12 @@ pub fn init(pos: Vec2f, inventory: ClientInventory, itemSlot: u32, texture: Text
 		.mode = mode,
 	};
 	self.textSize = self.text.calculateLineBreaks(8, self.size[0] - 2*border);
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const ItemSlot) void {
+	gui.unregisterComponent(self.index);
 	main.gui.inventory.deleteItemSlotReferences(self);
 	self.text.deinit();
 	main.globalAllocator.destroy(self);

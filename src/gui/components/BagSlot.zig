@@ -25,6 +25,7 @@ size: Vec2f = .{sizeWithBorder, sizeWithBorder + 8},
 inventory: *BagInventory,
 hovered: bool = false,
 pressed: bool = false,
+index: gui.ComponentId = undefined,
 
 pub fn globalInit() void {
 	texture = Texture.initFromFile("assets/cubyz/ui/inventory/bag_slot.png");
@@ -40,10 +41,12 @@ pub fn init(pos: Vec2f, inventory: *BagInventory) *BagSlot {
 		.inventory = inventory,
 		.pos = pos,
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const BagSlot) void {
+	gui.unregisterComponent(self.index);
 	main.globalAllocator.destroy(self);
 }
 

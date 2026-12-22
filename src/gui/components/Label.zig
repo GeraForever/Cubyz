@@ -18,6 +18,7 @@ pos: Vec2f,
 size: Vec2f,
 text: TextBuffer,
 alpha: f32 = 1,
+index: gui.ComponentId = undefined,
 
 pub fn init(pos: Vec2f, maxWidth: f32, text: []const u8, alignment: TextBuffer.Alignment) *Label {
 	const self = main.globalAllocator.create(Label);
@@ -27,10 +28,12 @@ pub fn init(pos: Vec2f, maxWidth: f32, text: []const u8, alignment: TextBuffer.A
 		.size = undefined,
 	};
 	self.size = self.text.calculateLineBreaks(fontSize, maxWidth);
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const Label) void {
+	gui.unregisterComponent(self.index);
 	self.text.deinit();
 	main.globalAllocator.destroy(self);
 }

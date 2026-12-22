@@ -33,6 +33,7 @@ pressed: bool = false,
 hovered: bool = false,
 onAction: *const fn (bool) void,
 label: *Label,
+index: gui.ComponentId = undefined,
 
 pub fn globalInit() void {
 	textureCheckedNormal = Texture.initFromFile("assets/cubyz/ui/checked_box.png");
@@ -62,10 +63,12 @@ pub fn init(pos: Vec2f, width: f32, text: []const u8, initialValue: bool, onActi
 		.onAction = onAction,
 		.label = label,
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const CheckBox) void {
+	gui.unregisterComponent(self.index);
 	self.label.deinit();
 	main.globalAllocator.destroy(self);
 }

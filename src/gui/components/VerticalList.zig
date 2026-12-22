@@ -24,6 +24,7 @@ maxHeight: f32,
 childrenHeight: f32 = 0,
 scrollBar: *ScrollBar,
 scrollBarEnabled: bool = false,
+index: gui.ComponentId = undefined,
 
 pub fn init(pos: Vec2f, maxHeight: f32, padding: f32) *VerticalList {
 	const scrollBar = ScrollBar.init(undefined, scrollBarWidth, maxHeight - 2*border, 0);
@@ -36,10 +37,12 @@ pub fn init(pos: Vec2f, maxHeight: f32, padding: f32) *VerticalList {
 		.maxHeight = maxHeight,
 		.scrollBar = scrollBar,
 	};
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const VerticalList) void {
+	gui.unregisterComponent(self.index);
 	for (self.children.items) |*child| {
 		child.deinit();
 	}

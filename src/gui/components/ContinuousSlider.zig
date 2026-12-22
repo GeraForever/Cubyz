@@ -32,6 +32,7 @@ currentText: []const u8,
 label: *Label,
 button: *Button,
 mouseAnchor: f32 = undefined,
+index: gui.ComponentId = undefined,
 
 pub fn globalInit() void {
 	texture = Texture.initFromFile("assets/cubyz/ui/slider.png");
@@ -62,10 +63,12 @@ pub fn init(pos: Vec2f, width: f32, minValue: f32, maxValue: f32, initialValue: 
 	self.button.pos[1] = self.label.size[1] + 3.5*border;
 	self.size = Vec2f{@max(width, self.label.size[0] + 3*border), self.label.size[1] + self.button.size[1] + 5*border};
 	self.setButtonPosFromValue();
+	self.index = gui.registerComponent(self.toComponent());
 	return self;
 }
 
 pub fn deinit(self: *const ContinuousSlider) void {
+	gui.unregisterComponent(self.index);
 	self.label.deinit();
 	self.button.deinit();
 	main.globalAllocator.free(self.currentText);
