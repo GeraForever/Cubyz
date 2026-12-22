@@ -339,6 +339,8 @@ pub const World = struct { // MARK: World
 
 		self.paused = true;
 
+		main.gui.deinitWasmWindowList();
+
 		// TODO: Close all world related guis.
 		main.gui.inventory.deinit();
 		main.gui.deinit();
@@ -388,6 +390,8 @@ pub const World = struct { // MARK: World
 		defer main.stackAllocator.free(path);
 
 		try assets.loadWorldAssets(path, self.blockPalette, self.itemPalette, self.proceduralItemPalette, self.biomePalette, self.entityModelPalette, self.entityComponentPalette);
+
+		main.gui.initWasmWindowList();
 
 		player.id = @fromBackingInt(zon.get(u32, "player_id") orelse @backingInt(main.entity.Entity.noValue));
 		player.inventory = ClientInventory.init(main.globalAllocator, player.inventorySize, .serverShared, .{.playerInventory = player.id}, .{});

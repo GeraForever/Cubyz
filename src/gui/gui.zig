@@ -93,7 +93,7 @@ const gui_command_queue = struct { // MARK: gui_command_queue
 			}
 		}
 		openWindows.append(window);
-		window.onOpenFn();
+		window.onOpen();
 		selectedWindow = null;
 	}
 
@@ -115,7 +115,7 @@ const gui_command_queue = struct { // MARK: gui_command_queue
 		for (openWindows.items, 0..) |_openWindow, i| {
 			if (_openWindow == window) {
 				_ = openWindows.orderedRemove(i);
-				window.onCloseFn();
+				window.onClose();
 				break;
 			}
 		}
@@ -130,11 +130,17 @@ pub fn initWindowList() void {
 	inline for (@typeInfo(windowlist).@"struct".decl_names) |decl| {
 		const windowStruct = @field(windowlist, decl);
 		windowStruct.window.id = decl;
-		addWindow(&windowStruct.window);
-		const functionNames = [_][]const u8{"render", "update", "updateSelected", "updateHovered", "onOpen", "onClose"};
+		addWindow(&windowStruct.window) catch return;
+		const functionNames = [_][]const u8{"render", "update", "updateSelected", "updateHovered"};
 		inline for (functionNames) |function| {
 			if (@hasDecl(windowStruct, function)) {
 				@field(windowStruct.window, function ++ "Fn") = &@field(windowStruct, function);
+			}
+		}
+		const wasmFunctionNames = [_][]const u8{"onOpen", "onClose"};
+		inline for (wasmFunctionNames) |function| {
+			if (@hasDecl(windowStruct, function)) {
+				@field(windowStruct.window, function ++ "Fn") = .{.code = &@field(windowStruct, function)};
 			}
 		}
 	}
@@ -145,6 +151,42 @@ pub fn deinitWindowList() void {
 	hudWindows.deinit();
 	openWindows.deinit();
 	gui_command_queue.deinit();
+}
+
+var rawWindowLen: usize = 0;
+var rawHudLen: usize = 0;
+
+pub fn initWasmWindowList() void {
+	rawWindowLen = windowList.items.len;
+	rawHudLen = hudWindows.items.len;
+	main.modManager.loadModStage("on_register_windows") catch |err| {
+		std.log.err("Failed to register wasm windows: {s}", .{@errorName(err)});
+		return;
+	};
+}
+
+pub fn deinitWasmWindowList() void {
+	save();
+	var i = openWindows.items.len;
+	while (i > 0) {
+		i -= 1;
+		const window = openWindows.items[i];
+
+		if (window.index >= rawWindowLen) {
+			_ = openWindows.orderedRemove(i);
+			window.onClose();
+
+			if (selectedWindow == window) {
+				selectedWindow = null;
+			}
+			if (modalWindow == window) {
+				modalWindow = null;
+			}
+		}
+	}
+
+	windowList.resizeAssumeCapacity(rawWindowLen);
+	hudWindows.resizeAssumeCapacity(rawHudLen);
 }
 
 pub fn init() void { // MARK: init()
@@ -172,7 +214,7 @@ pub fn deinit() void {
 	save();
 	gamepad_cursor.deinit();
 	for (openWindows.items) |window| {
-		window.onCloseFn();
+		window.onClose();
 	}
 	openWindows.clearRetainingCapacity();
 	GuiWindow.globalDeinit();
@@ -196,7 +238,7 @@ pub fn deinit() void {
 pub fn save() void { // MARK: save()
 	var guiZon = ZonElement.initObject(main.stackAllocator);
 	defer guiZon.deinit(main.stackAllocator);
-	for (windowList.items) |window| {
+	for (windowList.items, 0..) |window, j| {
 		const windowZon = ZonElement.initObject(main.stackAllocator);
 		for (window.relativePosition, 0..) |relPos, i| {
 			const relPosZon = ZonElement.initObject(main.stackAllocator);
@@ -312,16 +354,22 @@ pub fn updateGuiScale() void {
 	}
 }
 
-fn addWindow(window: *GuiWindow) void {
+pub fn getWindow(index: u32) ?*main.gui.GuiWindow {
+	if (index >= main.gui.windowList.items.len) return null;
+	return main.gui.windowList.items[index];
+}
+
+pub fn addWindow(window: *GuiWindow) !void {
 	for (windowList.items) |other| {
 		if (std.mem.eql(u8, window.id, other.id)) {
 			std.log.err("Duplicate window id: {s}", .{window.id});
-			return;
+			return error.RepeatedWindow;
 		}
 	}
 	if (window.isHud) {
 		hudWindows.append(window);
 	}
+	window.index = @intCast(windowList.items.len);
 	windowList.append(window);
 }
 
@@ -363,13 +411,13 @@ pub fn toggleWindow(id: []const u8) void {
 			for (openWindows.items, 0..) |_openWindow, i| {
 				if (_openWindow == window) {
 					_ = openWindows.swapRemove(i);
-					window.onCloseFn();
+					window.onClose();
 					selectedWindow = null;
 					return;
 				}
 			}
 			openWindows.append(window);
-			window.onOpenFn();
+			window.onOpen();
 			selectedWindow = null;
 			return;
 		}
@@ -647,7 +695,7 @@ pub fn toggleGameMenu() void {
 			const window = openWindows.items[i];
 			if (window.closeIfMouseIsGrabbed) {
 				_ = openWindows.swapRemove(i);
-				window.onCloseFn();
+				window.onClose();
 			} else {
 				i += 1;
 			}

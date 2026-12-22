@@ -13,7 +13,7 @@ pub const funcs = [_]wasm.FuncDecl{
 	.{.args = &.{.ptr, .ptr}, .rets = &.{}, .name = "send_message", .func = sendMessageCallback, .side = .server},
 
 	.{.args = &.{.u32, .ptr, .ptr}, .rets = &.{.u32}, .name = "user_get_name", .func = getUserNameCallback, .side = .server},
-	.{.args = &.{.u32, .ptr, .ptr, .ptr}, .rets = &.{}, .name = "user_get_position", .func = userGetPositionCallback, .side = .server},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "user_get_position", .func = userGetPositionCallback, .side = .server},
 	.{.args = &.{.u32, .f64, .f64, .f64}, .rets = &.{}, .name = "user_teleport", .func = userTeleportCallback, .side = .server},
 	.{.args = &.{.u32, .ptr, .ptr}, .rets = &.{}, .name = "user_send_message", .func = userSendMessageCallback, .side = .server},
 
@@ -21,273 +21,817 @@ pub const funcs = [_]wasm.FuncDecl{
 
 	.{.args = &.{.ptr, .ptr}, .rets = &.{.u32}, .name = "block_get_block", .func = blockGetBlockCallback, .side = .server},
 	.{.args = &.{.i32, .i32, .i32, .u32}, .rets = &.{}, .name = "world_set_block", .func = worldSetBlockCallback, .side = .server},
+
+	.{.args = &.{.u32}, .rets = &.{}, .name = "component_deinit", .func = componentDeinitCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "component_get_pos", .func = componentGetPosCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "component_get_size", .func = componentGetSizeCallback, .side = .client},
+
+	.{ .args = &.{ .ptr, .ptr, .ptr, .ptr, .ptr, .ptr }, .rets = &.{ .u32 }, .name = "register_window", .func = registerWindowCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .u32, .i32 }, .rets = &.{}, .name = "window_set_root", .func = windowSetRootCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{ .i32 }, .name = "window_get_root", .func = windowGetRootCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .u32, .i32 }, .rets = &.{}, .name = "window_set_title_bar", .func = windowSetTitleBarCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{ .i32 }, .name = "window_get_title_bar", .func = windowGetTitleBarCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_pos", .func = windowSetPosCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_pos", .func = windowGetPosCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_size", .func = windowSetSizeCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_size", .func = windowGetSizeCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_content_size", .func = windowSetContentSizeCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_content_size", .func = windowGetContentSizeCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .f32 }, .rets = &.{}, .name = "window_set_scale", .func = windowSetScaleCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .f32 }, .name = "window_get_scale", .func = windowGetScaleCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .f32 }, .rets = &.{}, .name = "window_set_spacing", .func = windowSetSpacingCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .f32 }, .name = "window_get_spacing", .func = windowGetSpacingCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{}, .name = "window_set_id", .func = windowSetIdCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{ .u32 }, .name = "window_get_id", .func = windowGetIdCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_show_title_bar", .func = windowSetShowTitleBarCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_show_title_bar", .func = windowGetShowTitleBarCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_has_background", .func = windowSetHasBackgroundCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_has_background", .func = windowGetHasBackgroundCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_hide_if_mouse_grabbed", .func = windowSetHideIfMouseGrabbedCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_hide_if_mouse_grabbed", .func = windowGetHideIfMouseGrabbedCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_close_if_mouse_grabbed", .func = windowSetCloseIfMouseGrabbedCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_close_if_mouse_grabbed", .func = windowGetCloseIfMouseGrabbedCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_closeable", .func = windowSetCloseableCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_closeable", .func = windowGetCloseableCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_is_hud", .func = windowSetIsHudCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_is_hud", .func = windowGetIsHudCallback, .side = .client },
+
+	.{ .args = &.{ .u32, .u32, .u32, .u32, .f32, .u32, .u32 }, .rets = &.{}, .name = "window_set_relative_position", .func = windowSetRelativePositionCallback, .side = .client },
+	.{ .args = &.{ .u32, .u32, .ptr, .ptr, .ptr, .ptr, .ptr }, .rets = &.{}, .name = "window_get_relative_position", .func = windowGetRelativePositionCallback, .side = .client },
 };
 
 fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
+	_ = env;
+	_ = rets;
 
-    const path = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "load_asset: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
+	const path = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+		const msg = "load_asset: invalid path pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
 
-    const data = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
-        const msg = "load_asset: invalid data pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
+	const data = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
+		const msg = "load_asset: invalid data pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
 
-    std.log.info("Loaded asset '{s}' ({d} bytes)\n", .{path, data.len});
+	std.log.info("Loaded asset '{s}' ({d} bytes)\n", .{path, data.len});
 
-    const trimmedPath = std.mem.trimStart(u8, path, "/\\");
+	const trimmedPath = std.mem.trimStart(u8, path, "/\\");
 
-    const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{ "serverAssets", mod.name }) catch unreachable;
-    defer main.stackAllocator.free(basePath);
+	const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{ "serverAssets", mod.name }) catch unreachable;
+	defer main.stackAllocator.free(basePath);
 
-    const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, trimmedPath}) catch unreachable;
-    defer main.stackAllocator.free(joinedPath);
+	const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, trimmedPath}) catch unreachable;
+	defer main.stackAllocator.free(joinedPath);
 
-    if (!std.mem.startsWith(u8, joinedPath, basePath)) {
-        const msg = "load_asset: invalid path";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    }
+	if (!std.mem.startsWith(u8, joinedPath, basePath)) {
+		const msg = "load_asset: invalid path";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
 
-    if (!std.Io.Dir.path.isSep(joinedPath[0]) and !std.Io.Dir.path.isSep(joinedPath[basePath.len])) {
-        const msg = "load_asset: invalid path";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    }
+	if (!std.Io.Dir.path.isSep(joinedPath[0]) and !std.Io.Dir.path.isSep(joinedPath[basePath.len])) {
+		const msg = "load_asset: invalid path";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
 
-    var splitter = std.mem.splitBackwardsScalar(u8, joinedPath, '/');
-    _ = splitter.first();
+	var splitter = std.mem.splitBackwardsScalar(u8, joinedPath, '/');
+	_ = splitter.first();
 
-    main.files.cubyzDir().makePath(splitter.rest()) catch |err |{
-        const msg = main.stackAllocator.print("load_asset: failed to create file path: {s}", .{@errorName(err)});
-        defer main.stackAllocator.free(msg);
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+	main.files.cubyzDir().makePath(splitter.rest()) catch |err |{
+		const msg = main.stackAllocator.print("load_asset: failed to create file path: {s}", .{@errorName(err)});
+		defer main.stackAllocator.free(msg);
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
 
-    main.files.cubyzDir().write(joinedPath, data) catch |err |{
-        const msg = main.stackAllocator.print("load_asset: failed to write to file: {s}", .{@errorName(err)});
-        defer main.stackAllocator.free(msg);
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+	main.files.cubyzDir().write(joinedPath, data) catch |err |{
+		const msg = main.stackAllocator.print("load_asset: failed to write to file: {s}", .{@errorName(err)});
+		defer main.stackAllocator.free(msg);
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
 
-    return null;
+	return null;
 }
 
 fn registerCommandCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
+	_ = env;
+	_ = rets;
 
-    const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "register_command: invalid name pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const desc = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
-        const msg = "register_command: invalid desc pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const usage = mod.raw(mod.readSlice(args[4].ptr, args[5].ptr) catch null orelse {
-        const msg = "register_command: invalid usage pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const perm = mod.raw(mod.readSlice(args[6].ptr, args[7].ptr) catch null orelse {
-        const msg = "register_command: invalid perm pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const func = mod.getIndirectFunc(args[8].ptr) orelse {
-        const msg = "register_command: invalid callback";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    main.server.command.registerCommandCallback(name, desc, usage, perm, func, args[9].ptr, mod);
-    std.log.info("Registered command: {s}\n", .{name});
-    return null;
+	const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+		const msg = "register_command: invalid name pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	const desc = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
+		const msg = "register_command: invalid desc pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	const usage = mod.raw(mod.readSlice(args[4].ptr, args[5].ptr) catch null orelse {
+		const msg = "register_command: invalid usage pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	const perm = mod.raw(mod.readSlice(args[6].ptr, args[7].ptr) catch null orelse {
+		const msg = "register_command: invalid perm pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	const func = mod.getIndirectFunc(args[8].ptr) orelse {
+		const msg = "register_command: invalid callback";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	main.server.command.registerCommandCallback(name, desc, usage, perm, func, args[9].ptr, mod);
+	std.log.info("Registered command: {s}\n", .{name});
+	return null;
 }
 
 fn sendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
+	_ = env;
+	_ = rets;
 
-    const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "load_asset: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    main.server.sendMessage("{s}", .{message});
-    return null;
+	const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+		const msg = "load_asset: invalid path pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	main.server.sendMessage("{s}", .{message});
+	return null;
 }
 
 fn hasCycle(mod: *Mod) bool {
-    if (mod.visit_state == .visiting) return true;
-    if (mod.visit_state == .done) return false;
+	if (mod.visit_state == .visiting) return true;
+	if (mod.visit_state == .done) return false;
 
-    mod.visit_state = .visiting;
+	mod.visit_state = .visiting;
 
-    for (mod.dependencies.items) |dep| {
-        if (hasCycle(dep)) return true;
-    }
+	for (mod.dependencies.items) |dep| {
+		if (hasCycle(dep)) return true;
+	}
 
-    mod.visit_state = .done;
-    return false;
+	mod.visit_state = .done;
+	return false;
 }
 
 fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
+	_ = env;
 
-    const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "load_asset: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    
-    if (mod.runtime.findMod(name)) |required| {
-        mod.dependencies.append(mod.allocator, required);
+	const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+		const msg = "load_asset: invalid path pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	
+	if (mod.runtime.findMod(name)) |required| {
+		mod.dependencies.append(mod.allocator, required);
 
-        for (mod.runtime.mods.items) |entry| {
-            entry.visit_state = .unvisited;
-        }
+		for (mod.runtime.mods.items) |entry| {
+			entry.visit_state = .unvisited;
+		}
 
-        if (hasCycle(mod)) {
-            const msg = main.stackAllocator.print(
-                "require_module: circular dependency: {s} requires {s}",
-                .{ mod.name, required.name },
-            );
-            defer main.stackAllocator.free(msg);
-            return c.wasmtime_trap_new(msg.ptr, msg.len);
-        }
+		if (hasCycle(mod)) {
+			const msg = main.stackAllocator.print(
+				"require_module: circular dependency: {s} requires {s}",
+				.{ mod.name, required.name },
+			);
+			defer main.stackAllocator.free(msg);
+			return c.wasmtime_trap_new(msg.ptr, msg.len);
+		}
 
-        if (!required.current_state_finished) {
-            required.children.append(required.allocator, mod);
-        }
+		if (!required.current_state_finished) {
+			required.children.append(required.allocator, mod);
+		}
 
-        rets[0] = .{ .i32 = @intFromBool(required.current_state_finished) };
-        return null;
-    }
+		rets[0] = .{ .i32 = @intFromBool(required.current_state_finished) };
+		return null;
+	}
 
-    const msg = main.stackAllocator.print("require_module: requested module {s} does not exist", .{name});
-    defer main.stackAllocator.free(msg);
-    return c.wasmtime_trap_new(msg.ptr, msg.len);
+	const msg = main.stackAllocator.print("require_module: requested module {s} does not exist", .{name});
+	defer main.stackAllocator.free(msg);
+	return c.wasmtime_trap_new(msg.ptr, msg.len);
 }
 
 fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
+	_ = env;
 
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_get_name: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    rets[0] = .{ .u32 = @intCast(user.name.len) };
+	const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+		const msg = "user_get_name: invalid user index";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	rets[0] = .{ .u32 = @intCast(user.name.len) };
 
-    const name = mod.readSlice(args[1].ptr, args[2].ptr) catch {
-        const msg = "user_get_name: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    } orelse {
-        return null;
-    };
+	const name = mod.readSlice(args[1].ptr, args[2].ptr) catch {
+		const msg = "user_get_name: invalid path pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	} orelse {
+		return null;
+	};
 
-    const copy_len = @min(name.len, user.name.len);
+	const copy_len = @min(name.len, user.name.len);
 
-    @memcpy(
-        mod.raw(.{ .ptr = name.ptr, .len = copy_len }),
-        user.name[0..copy_len],
-    );
+	@memcpy(
+		mod.raw(.{ .ptr = name.ptr, .len = copy_len }),
+		user.name[0..copy_len],
+	);
 
-    return null;
+	return null;
 }
 
 fn userGetPositionCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
+	_ = env;
+	_ = rets;
 
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_get_position: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+	const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+		const msg = "user_get_position: invalid user index";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
 
-    const pos = user.player().pos;
-    for (@as([3]f64, pos), [3]usize{1, 2, 3}) |axis, idx| {
-        const ptr = mod.check(f64, args[idx].ptr) catch {
-            const msg = "user_get_position: invalid position ptr";
-            return c.wasmtime_trap_new(msg.ptr, msg.len);
-        };
-        mod.set(f64, ptr, axis);
-    }
+	const ptr = mod.check([3]f64, args[1].ptr) catch {
+		const msg = "user_get_position: invalid position ptr";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	mod.set([3]f64, ptr, user.player().pos);
 
-    return null;
+	return null;
 }
 
 fn userTeleportCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = mod;
-    _ = rets;
+	_ = env;
+	_ = mod;
+	_ = rets;
 
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_teleport: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    for ([3]usize{1, 2, 3}) |idx| {
-        if (!std.math.isFinite(args[idx].f64)) {
-            const msg = "user_teleport: coordinates must be finite";
-            return c.wasmtime_trap_new(msg.ptr, msg.len);
-        }
-    }
+	const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+		const msg = "user_teleport: invalid user index";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	for ([3]usize{1, 2, 3}) |idx| {
+		if (!std.math.isFinite(args[idx].f64)) {
+			const msg = "user_teleport: coordinates must be finite";
+			return c.wasmtime_trap_new(msg.ptr, msg.len);
+		}
+	}
 
-    main.network.protocols.generic_update.sendTPCoordinates(user.conn, .{args[1].f64, args[2].f64, args[3].f64});
-    return null;
+	main.network.protocols.generic_update.sendTPCoordinates(user.conn, .{args[1].f64, args[2].f64, args[3].f64});
+	return null;
 }
 
 fn userSendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
+	_ = env;
+	_ = rets;
 
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_send_message: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
+	const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
+		const msg = "user_send_message: invalid user index";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
 
-    const message = mod.raw(mod.readSlice(args[1].ptr, args[2].ptr) catch null orelse {
-        const msg = "user_send_message: invalid message pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    user.sendRawMessage(message);
-    return null;
+	const message = mod.raw(mod.readSlice(args[1].ptr, args[2].ptr) catch null orelse {
+		const msg = "user_send_message: invalid message pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	user.sendRawMessage(message);
+	return null;
 }
 
 fn serverLogCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
+	_ = env;
+	_ = rets;
 
-    const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "server_log: invalid message pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    main.log.server("{s}", .{message});
-    return null;
+	const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+		const msg = "server_log: invalid message pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	main.log.server("{s}", .{message});
+	return null;
 }
 
 fn blockGetBlockCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
+	_ = env;
 
-    const id = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "server_log: invalid message pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const block = main.blocks.getBlockById(id) catch {
-        rets[0] = .{ .u32 = std.math.maxInt(u32) };
-        return null;
-    };
-    rets[0] = .{ .u32 = @backingInt(main.blocks.Block{.typ = block, .data = 0}) };
-    return null;
+	const id = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
+		const msg = "server_log: invalid message pointer or length";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	});
+	const block = main.blocks.getBlockById(id) catch {
+		rets[0] = .{ .u32 = std.math.maxInt(u32) };
+		return null;
+	};
+	rets[0] = .{ .u32 = @backingInt(main.blocks.Block{.typ = block, .data = 0}) };
+	return null;
 }
 
 fn worldSetBlockCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = mod;
-    _ = rets;
+	_ = env;
+	_ = mod;
+	_ = rets;
 
-    const world = main.server.world orelse {
-        const msg = "world_set_block: world does not exist";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    const block: main.blocks.Block = @fromBackingInt(args[3].u32);
-    _ = world.updateBlock(args[0].i32, args[1].i32, args[2].i32, block);
-    return null;
+	const world = main.server.world orelse {
+		const msg = "world_set_block: world does not exist";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	const block: main.blocks.Block = @fromBackingInt(args[3].u32);
+	_ = world.updateBlock(args[0].i32, args[1].i32, args[2].i32, block);
+	return null;
+}
+
+fn componentDeinitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+}
+
+fn componentGetPosCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+}
+
+fn componentGetSizeCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+}
+
+fn invalidWindow(name: []const u8) ?*c.wasm_trap_t {
+	const msg = main.stackAllocator.print("{s}: invalid window id", .{name});
+	defer main.stackAllocator.free(msg);
+	return c.wasmtime_trap_new(msg.ptr, msg.len);
+}
+
+fn invalidPointer(name: []const u8) ?*c.wasm_trap_t {
+	const msg = main.stackAllocator.print("{s}: invalid pointer", .{name});
+	defer main.stackAllocator.free(msg);
+	return c.wasmtime_trap_new(msg.ptr, msg.len);
+}
+
+fn registerWindowCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+
+	const onOpenFn = mod.getIndirectFunc(args[0].ptr) orelse {
+		const msg = "register_window: invalid callback";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	const onCloseFn = mod.getIndirectFunc(args[2].ptr) orelse {
+		const msg = "register_window: invalid callback";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+
+	const allocation = mod.readSlice(args[4].ptr, args[5].ptr) catch null orelse return invalidPointer("register_window");
+
+	const window = main.worldArena.create(main.gui.GuiWindow);
+	window.* = main.gui.GuiWindow{
+		.contentSize = .{0, 0},
+		.id = main.worldArena.dupe(u8, mod.raw(allocation))
+	};
+
+	window.onOpenFn = .{.wasm = .{.exec = onOpenFn, .data = args[1].ptr, .mod = mod}};
+	window.onCloseFn = .{.wasm = .{.exec = onCloseFn, .data = args[3].ptr, .mod = mod}};
+
+	main.gui.addWindow(window) catch {
+		const msg = "register_window: duplicate window";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+
+	rets[0] = .{ .u32 = window.index };
+	return null;
+}
+
+fn windowSetPosCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_pos");
+	const ptr = mod.check([2]f32, args[1].ptr) catch return invalidPointer("window_set_pos");
+
+	const pos = mod.memory()[ptr.ptr .. ptr.ptr + ptr.len];
+	win.pos = .{
+		std.mem.bytesToValue(f32, pos[0..4]),
+		std.mem.bytesToValue(f32, pos[4..8]),
+	};
+
+	return null;
+}
+
+fn windowGetPosCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_pos");
+	const ptr = mod.check([2]f32, args[1].ptr) catch return invalidPointer("window_get_pos");
+
+	mod.set([2]f32, ptr, win.pos);
+	return null;
+}
+fn windowSetSizeCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_size");
+	const ptr = mod.check([2]f32, args[1].ptr) catch return invalidPointer("window_set_size");
+
+	const bytes = mod.raw(ptr);
+	win.size = .{
+		std.mem.bytesToValue(f32, bytes[0..4]),
+		std.mem.bytesToValue(f32, bytes[4..8]),
+	};
+	return null;
+}
+
+fn windowGetSizeCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_size");
+	const ptr = mod.check([2]f32, args[1].ptr) catch return invalidPointer("window_get_size");
+
+	mod.set([2]f32, ptr, win.size);
+	return null;
+}
+
+fn windowSetContentSizeCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_content_size");
+	const ptr = mod.check([2]f32, args[1].ptr) catch return invalidPointer("window_set_content_size");
+
+	const bytes = mod.raw(ptr);
+	win.contentSize = .{
+		std.mem.bytesToValue(f32, bytes[0..4]),
+		std.mem.bytesToValue(f32, bytes[4..8]),
+	};
+	return null;
+}
+
+fn windowGetContentSizeCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_content_size");
+	const ptr = mod.check([2]f32, args[1].ptr) catch return invalidPointer("window_get_content_size");
+
+	mod.set([2]f32, ptr, win.contentSize);
+	return null;
+}
+
+fn windowSetScaleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_scale");
+	win.scale = args[1].f32;
+	return null;
+}
+
+fn windowGetScaleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_scale");
+	rets[0] = .{ .f32 = win.scale };
+	return null;
+}
+
+fn windowSetSpacingCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_spacing");
+	win.spacing = args[1].f32;
+	return null;
+}
+
+fn windowGetSpacingCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_spacing");
+	rets[0] = .{ .f32 = win.spacing };
+	return null;
+}
+
+fn windowSetShowTitleBarCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_show_title_bar");
+	win.showTitleBar = args[1].i32 != 0;
+	return null;
+}
+
+fn windowGetShowTitleBarCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_show_title_bar");
+	rets[0] = .{ .i32 = @intFromBool(win.showTitleBar) };
+	return null;
+}
+
+fn windowSetRootCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+	// _ = env;
+	// _ = mod;
+	// _ = rets;
+
+	// const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_root");
+	// win.rootComponent = if (args[2].i32 != 0) args[1].u32 else null;
+	// return null;
+}
+
+fn windowGetRootCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+	// _ = env;
+
+	// const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_root");
+	// const ptr = mod.check(u32, args[1].ptr) catch return invalidPointer("window_get_root");
+
+	// if (win.rootComponent) |component| {
+	// mod.set(u32, ptr, component);
+	// rets[0] = .{ .i32 = 1 };
+	// } else {
+	// rets[0] = .{ .i32 = 0 };
+	// }
+	// return null;
+}
+
+fn windowSetTitleBarCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+
+	// const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_title_bar");
+	// win.titleBar = null;//if (args[2].i32 != 0) args[1].u32 else null;
+	// return null;
+}
+
+fn windowGetTitleBarCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = args;
+	_ = rets;
+	return null;
+
+	// const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_title_bar");
+	// const ptr = mod.check(u32, args[1].ptr) catch return invalidPointer("window_get_title_bar");
+
+	// if (win.titleBar) |_| {
+	// mod.set(u32, ptr, 0);
+	// rets[0] = .{ .i32 = 1 };
+	// } else {
+	// rets[0] = .{ .i32 = 0 };
+	// }
+	// return null;
+}
+
+fn windowSetIdCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_id");
+	const allocation = mod.readSlice(args[1].ptr, args[2].ptr) catch null orelse return invalidPointer("window_set_id");
+
+	const bytes = mod.raw(allocation);
+
+	win.id = main.worldArena.dupe(u8, bytes);
+
+	return null;
+}
+
+fn windowGetIdCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_id");
+	const capacity: usize = args[2].u32;
+
+	rets[0] = .{ .u32 = @intCast(win.id.len) };
+
+	if (capacity == 0) return null;
+
+	const allocation = mod.readSlice(args[1].ptr, capacity) catch null orelse return invalidPointer("window_get_id");
+
+	const destination = mod.raw(allocation);
+	const copy_len = @min(destination.len, win.id.len);
+	@memcpy(destination[0..copy_len], win.id[0..copy_len]);
+
+	return null;
+}
+
+fn windowSetHasBackgroundCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_has_background");
+	win.hasBackground = args[1].i32 != 0;
+	return null;
+}
+
+fn windowGetHasBackgroundCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_has_background");
+	rets[0] = .{ .i32 = @intFromBool(win.hasBackground) };
+	return null;
+}
+
+fn windowSetHideIfMouseGrabbedCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_hide_if_mouse_grabbed");
+	win.hideIfMouseIsGrabbed = args[1].i32 != 0;
+	return null;
+}
+
+fn windowGetHideIfMouseGrabbedCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_hide_if_mouse_grabbed");
+	rets[0] = .{ .i32 = @intFromBool(win.hideIfMouseIsGrabbed) };
+	return null;
+}
+
+fn windowSetCloseIfMouseGrabbedCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_close_if_mouse_grabbed");
+	win.closeIfMouseIsGrabbed = args[1].i32 != 0;
+	return null;
+}
+
+fn windowGetCloseIfMouseGrabbedCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_close_if_mouse_grabbed");
+	rets[0] = .{ .i32 = @intFromBool(win.closeIfMouseIsGrabbed) };
+	return null;
+}
+
+fn windowSetCloseableCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_closeable");
+	win.closeable = args[1].i32 != 0;
+	return null;
+}
+
+fn windowGetCloseableCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_closeable");
+	rets[0] = .{ .i32 = @intFromBool(win.closeable) };
+	return null;
+}
+
+fn windowSetIsHudCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_is_hud");
+	win.isHud = args[1].i32 != 0;
+	return null;
+}
+
+fn windowGetIsHudCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_is_hud");
+	rets[0] = .{ .i32 = @intFromBool(win.isHud) };
+	return null;
+}
+
+fn windowSetRelativePositionCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_relative_position");
+
+	const axis = args[1].u32;
+	if (axis >= 2) {
+		const msg = "window_set_relative_position: axis must be 0 or 1";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const tag = args[2].u32;
+	const reference = args[3].u32;
+	const ratio = args[4].f32;
+	const self_attachment = args[5].u32;
+	const other_attachment = args[6].u32;
+
+	win.relativePosition[axis] = switch (tag) {
+		0 => .{ .ratio = ratio },
+		1 => .{ .attachedToFrame = .{
+			.selfAttachmentPoint = @fromBackingInt(@intCast(self_attachment)),
+			.otherAttachmentPoint = @fromBackingInt(@intCast(other_attachment)),
+		} },
+		2 => .{ .relativeToWindow = .{
+			.reference = main.gui.getWindow(reference) orelse return invalidWindow("window_set_relative_position"),
+			.ratio = ratio,
+		} },
+		3 => .{ .attachedToWindow = .{
+			.reference = main.gui.getWindow(reference) orelse return invalidWindow("window_set_relative_position"),
+			.selfAttachmentPoint = @fromBackingInt(@intCast(self_attachment)),
+			.otherAttachmentPoint = @fromBackingInt(@intCast(other_attachment)),
+		} },
+		else => {
+			const msg = "window_set_relative_position: invalid position tag";
+			return c.wasmtime_trap_new(msg.ptr, msg.len);
+		},
+	};
+
+	return null;
+}
+
+fn windowGetRelativePositionCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_relative_position");
+
+	const axis = args[1].u32;
+	if (axis >= 2) {
+		const msg = "window_get_relative_position: axis must be 0 or 1";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const tag_ptr = mod.check(u32, args[2].ptr) catch return invalidPointer("window_get_relative_position");
+	const reference_ptr = mod.check(u32, args[3].ptr) catch return invalidPointer("window_get_relative_position");
+	const ratio_ptr = mod.check(f32, args[4].ptr) catch return invalidPointer("window_get_relative_position");
+	const self_attachment_ptr = mod.check(u32, args[5].ptr) catch return invalidPointer("window_get_relative_position");
+	const other_attachment_ptr = mod.check(u32, args[6].ptr) catch return invalidPointer("window_get_relative_position");
+
+	var tag: u32 = 0;
+	var reference: u32 = 0;
+	var ratio: f32 = 0;
+	var self_attachment: u32 = 0;
+	var other_attachment: u32 = 0;
+
+	switch (win.relativePosition[axis]) {
+		.ratio => |value| {
+			tag = 0;
+			ratio = value;
+		},
+		.attachedToFrame => |value| {
+			tag = 1;
+			self_attachment = @backingInt(value.selfAttachmentPoint);
+			other_attachment = @backingInt(value.otherAttachmentPoint);
+		},
+		.relativeToWindow => |value| {
+			tag = 2;
+			reference = value.reference.index;
+			ratio = value.ratio;
+		},
+		.attachedToWindow => |value| {
+			tag = 3;
+			reference = value.reference.index;
+			self_attachment = @backingInt(value.selfAttachmentPoint);
+			other_attachment = @backingInt(value.otherAttachmentPoint);
+		},
+	}
+
+	mod.set(u32, tag_ptr, tag);
+	mod.set(u32, reference_ptr, reference);
+	mod.set(f32, ratio_ptr, ratio);
+	mod.set(u32, self_attachment_ptr, self_attachment);
+	mod.set(u32, other_attachment_ptr, other_attachment);
+
+	return null;
 }

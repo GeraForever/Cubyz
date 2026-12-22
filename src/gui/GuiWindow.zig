@@ -58,6 +58,8 @@ closeable: bool = true,
 isHud: bool = false,
 titleBar: ?*GuiComponent.HorizontalList = null,
 
+index: u32 = undefined,
+
 shiftClickableInventory: ?main.items.Inventory.ClientInventory = null,
 
 /// Called every frame.
@@ -69,9 +71,37 @@ updateSelectedFn: *const fn () void = &defaultFunction,
 /// Called every frame for the currently hovered window.
 updateHoveredFn: *const fn () main.callbacks.Result = &defaultFunctionWithResult,
 
-onOpenFn: *const fn () void = &defaultFunction,
+onOpenFn: main.wasm.Callable(fn () void) = .{ .code = &defaultFunction },
 
-onCloseFn: *const fn () void = &defaultFunction,
+onCloseFn: main.wasm.Callable(fn () void) = .{ .code = &defaultFunction },
+
+pub fn onOpen(self: *const GuiWindow) void {
+	switch (self.onOpenFn) {
+		.code => {
+			self.onOpenFn.call(.{});
+		},
+		.wasm => {
+			_ = self.onOpenFn.callWasm(&.{}, &.{}) catch {
+				std.log.err("Failed to open wasm window", .{});
+				return;
+			};
+		}
+	}
+}
+
+pub fn onClose(self: *const GuiWindow) void {
+	switch (self.onCloseFn) {
+		.code => {
+			self.onCloseFn.call(.{});
+		},
+		.wasm => {
+			_ = self.onCloseFn.callWasm(&.{}, &.{}) catch {
+				std.log.err("Failed to close wasm window", .{});
+				return;
+			};
+		}
+	}
+}
 
 var grabbedWindow: *const GuiWindow = undefined;
 var windowMoving: bool = false;
