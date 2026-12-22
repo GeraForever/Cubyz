@@ -14,6 +14,8 @@ pub const Mod = struct {
     instance: c.wasmtime_instance_t,
     memory_mode: MemoryMode,
 
+    runtime: *Runtime,
+
     current_state_finished: bool = true,
     children: main.List(*Mod) = .empty,
     dependencies: main.List(*Mod) = .empty,
@@ -24,12 +26,91 @@ pub const Mod = struct {
         done,
     } = .unvisited,
 
-    manager: *ModManager,
-
     memory_ext: c.wasmtime_memory_t,
 
     alloc_fn: c.wasmtime_func_t,
     free_fn: c.wasmtime_func_t,
+
+    fn isMemory64(module: ?*c.wasmtime_module_t) bool {
+        var exports: c.wasm_exporttype_vec_t = undefined;
+        c.wasmtime_module_exports(module, &exports);
+        defer c.wasm_exporttype_vec_delete(&exports);
+
+        for (exports.data[0..exports.size]) |exp| {
+            const ty = c.wasm_exporttype_type(exp);
+            if (c.wasm_externtype_kind(ty) == c.WASM_EXTERN_MEMORY) {
+                const mem_ty = c.wasm_externtype_as_memorytype_const(ty);
+                return c.wasmtime_memorytype_is64(mem_ty);
+            }
+        }
+        return false;
+    }
+
+    pub fn init(allocator: main.heap.NeverFailingAllocator, runtime: *Runtime, name: []const u8, path: []const u8) !*Mod {
+        const wasm_bytes = try main.files.cwd().read(main.stackAllocator, path);
+        defer main.stackAllocator.free(wasm_bytes);
+
+        const mod = allocator.create(Mod);
+        errdefer allocator.destroy(mod);
+
+        const store = c.wasmtime_store_new(runtime.engine, mod, null) orelse return error.WasmError;
+        errdefer c.wasmtime_store_delete(store);
+        const context = c.wasmtime_store_context(store) orelse return error.WasmError;
+
+        const wasi_config: ?*c.wasi_config_t = c.wasi_config_new();
+        c.wasi_config_inherit_stdout(wasi_config);
+        c.wasi_config_inherit_stderr(wasi_config);
+        try wrapError(c.wasmtime_context_set_wasi(context, wasi_config), null);
+
+        var module: ?*c.wasmtime_module_t = null;
+        try wrapError(c.wasmtime_module_new(runtime.engine, wasm_bytes.ptr, wasm_bytes.len, &module), null);
+        defer c.wasmtime_module_delete(module);
+
+        const linker = if (isMemory64(module)) runtime.linker64 else runtime.linker32;
+
+        var instance: c.wasmtime_instance_t = undefined;
+        var trap: ?*c.wasm_trap_t = null;
+        try wrapError(c.wasmtime_linker_instantiate(linker, context, module, &instance, &trap), trap);
+
+        var mem_ext: c.wasmtime_extern_t = undefined;
+        if (!c.wasmtime_instance_export_get(context, &instance, "memory".ptr, 6, &mem_ext) or mem_ext.kind != c.WASMTIME_EXTERN_MEMORY) {
+            return error.MissingMemory;
+        }
+
+        const owned_name = allocator.dupe(u8, name);
+        errdefer allocator.free(owned_name);
+
+        mod.* = Mod{
+            .allocator = allocator,
+            .name = owned_name,
+            .runtime = runtime,
+
+            .store = store,
+            .context = context,
+            .instance = instance,
+
+            .memory_ext = mem_ext.of.memory,
+            .memory_mode = if (isMemory64(module)) .m64 else .m32,
+            .alloc_fn = undefined,
+            .free_fn = undefined,
+        };
+
+        if (mod.getExportedFunc("alloc")) |func| {
+            mod.alloc_fn = func;
+        } else {
+            return error.MissingAlloc;
+        }
+        if (mod.getExportedFunc("free")) |func| {
+            mod.free_fn = func;
+        } else {
+            return error.MissingFree;
+        }
+        if (mod.getExportedFunc("_initialize")) |func| {
+            _ = try mod.call(&func, &.{}, &.{});
+        }
+
+        return mod;
+    }
 
     pub fn deinit(self: *Mod) void {
         c.wasmtime_store_delete(self.store);
@@ -171,7 +252,7 @@ const MemoryMode = enum {
     m64,
 };
 
-const ValType = enum {
+pub const ValType = enum {
     i32,
     u32,
     i64,
@@ -200,7 +281,7 @@ const ValType = enum {
     }
 };
 
-const Val = union(ValType) {
+pub const Val = union(ValType) {
     i32: i32,
     u32: u32,
     i64: i64,
@@ -243,17 +324,50 @@ const Val = union(ValType) {
     }
 };
 
+pub fn Callable(F: type) type {
+    const R = @typeInfo(F).@"fn".return_type orelse @compileError("Callable does not support generic functions");
+
+    return union(enum) {
+        code: *const F,
+        wasm: struct {
+            exec: c.wasmtime_func_t,
+            data: u64,
+            mod: *Mod,
+        },
+
+        pub fn call(self: @This(), args: anytype) R {
+            return @call(.auto, self.code, args);
+        }
+
+        pub fn callWasm(self: @This(), args: []const Val, comptime ret_typs: []const ValType) ![ret_typs.len]Val {
+            const wasm_args = main.stackAllocator.alloc(Val, args.len + 1);
+            defer main.stackAllocator.free(wasm_args);
+
+            @memcpy(wasm_args[0..args.len], args);
+            wasm_args[args.len] = .{ .ptr = self.wasm.data };
+            return self.wasm.mod.call(&self.wasm.exec, wasm_args, ret_typs);
+        }
+    };
+}
+
 const Callback = fn(env: ?*anyopaque, mod: *Mod, args: []const Val, ret: []Val) ?*c.wasm_trap_t;
 
-pub const ModManager = struct {
+pub const FuncDecl = struct {
+    args: []const ValType,
+    rets: []const ValType,
+    name: []const u8,
+    func: Callback,
+    side: Side,
+};
+
+pub const Runtime = struct {
     allocator: main.heap.NeverFailingAllocator,
     engine: *c.wasm_engine_t,
     linker32: ?*c.wasmtime_linker_t,
     linker64: ?*c.wasmtime_linker_t,
     mods: main.List(*Mod),
-    side: Side,
 
-    pub fn init(allocator: main.heap.NeverFailingAllocator, side: Side) !ModManager {
+    pub fn init(allocator: main.heap.NeverFailingAllocator, comptime side: Side, comptime functions: []const FuncDecl) !Runtime {
         const engine = c.wasm_engine_new() orelse return error.WasmEngineError;
         errdefer c.wasm_engine_delete(engine);
 
@@ -266,19 +380,29 @@ pub const ModManager = struct {
         try wrapError(c.wasmtime_linker_define_wasi(linker32), null);
         try wrapError(c.wasmtime_linker_define_wasi(linker64), null);
 
-        var self = ModManager{
+        var runtime = Runtime{
             .allocator = allocator,
             .engine = engine,
             .linker32 = linker32,
             .linker64 = linker64,
             .mods = .empty,
-            .side = side,
         };
-        try self.registerHostAPI();
-        return self;
+        errdefer runtime.deinit();
+
+        inline for (functions) |func| {
+            try runtime.defineFunc(func.args, func.rets, func.name, if (side == func.side) func.func else struct {
+                fn callback(_: ?*anyopaque, _: *Mod, _: []const Val, _: []Val) ?*c.wasm_trap_t {
+                    const msg = main.stackAllocator.print("{s}: must be called on {s}", .{func.name, @tagName(func.side)});
+                    defer main.stackAllocator.free(msg);
+                    return c.wasmtime_trap_new(msg.ptr, msg.len);
+                }
+            }.callback);
+        }
+
+        return runtime;
     }
 
-    pub fn deinit(self: *ModManager) void {
+    pub fn deinit(self: Runtime) void {
         for (self.mods.items) |mod| {
             mod.*.deinit();
             self.allocator.destroy(mod);
@@ -289,26 +413,21 @@ pub const ModManager = struct {
         c.wasm_engine_delete(self.engine);
     }
 
-    fn registerHostAPI(self: *ModManager) !void {
-        try self.defineFunc(&.{.ptr, .ptr, .ptr, .ptr}, &.{}, .server, "load_asset", loadAssetCallback);
-        try self.defineFunc(&.{.ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr, .ptr}, &.{}, .server, "register_command", registerCommandCallback);
-        try self.defineFunc(&.{.ptr, .ptr}, &.{}, .server, "send_message", sendMessageCallback);
-        try self.defineFunc(&.{.ptr, .ptr}, &.{.i32}, .server, "require_module", requireModuleCallback);
-        try self.defineFunc(&.{.u32, .ptr, .ptr}, &.{.u32}, .server, "user_get_name", getUserNameCallback);
-
-        try self.defineFunc(&.{.u32, .ptr, .ptr, .ptr}, &.{}, .server, "user_get_position", userGetPositionCallback);
-        try self.defineFunc(&.{.u32, .f64, .f64, .f64}, &.{}, .server, "user_teleport", userTeleportCallback);
-        try self.defineFunc(&.{.u32, .ptr, .ptr}, &.{}, .server, "user_send_message", userSendMessageCallback);
-
-        try self.defineFunc(&.{.ptr, .ptr}, &.{}, .server, "server_log", serverLogCallback);
+    pub fn findMod(self: Runtime, name: []const u8) ?*Mod {
+        for (self.mods.items) |mod| {
+            if (std.mem.eql(u8, mod.name, name)) {
+                return mod;
+            }
+        }
+        return null;
     }
 
-    fn defineFunc(self: *ModManager, comptime args: []const ValType, comptime rets: []const ValType, comptime side: Side, comptime name: []const u8, comptime func: Callback) !void {
-        try defineFuncMemoryMode(self.linker32, args, rets, side, name, func, .m32);
-        try defineFuncMemoryMode(self.linker64, args, rets, side, name, func, .m64);
+    fn defineFunc(self: *Runtime, comptime args: []const ValType, comptime rets: []const ValType, comptime name: []const u8, comptime func: Callback) !void {
+        try defineFuncMemoryMode(self.linker32, args, rets, name, func, .m32);
+        try defineFuncMemoryMode(self.linker64, args, rets, name, func, .m64);
     }
 
-    fn defineFuncMemoryMode(linker: ?*c.wasmtime_linker_t, comptime args: []const ValType, comptime rets: []const ValType, comptime side: Side, comptime name: []const u8, comptime func: Callback, comptime memory_mode: MemoryMode) !void {
+    fn defineFuncMemoryMode(linker: ?*c.wasmtime_linker_t, comptime args: []const ValType, comptime rets: []const ValType, comptime name: []const u8, comptime func: Callback, comptime memory_mode: MemoryMode) !void {
         var params_vec: c.wasm_valtype_vec_t = undefined;
         var results_vec: c.wasm_valtype_vec_t = undefined;
         c.wasm_valtype_vec_new_uninitialized(&params_vec, args.len);
@@ -331,13 +450,6 @@ pub const ModManager = struct {
                 const data = c.wasmtime_context_get_data(context);
                 const mod: *Mod = @ptrCast(@alignCast(data.?));
 
-                if (mod.manager.side != side) {
-                    const msg = main.stackAllocator.printSentinel("{s}: this function is only available on the {s}", .{name, @tagName(side)}, 0);
-                    defer main.stackAllocator.free(msg);
-
-                    return c.wasmtime_trap_new(msg.ptr, msg.len);
-                }
-
                 const param_vals = main.stackAllocator.alloc(Val, nparams);
                 defer main.stackAllocator.free(param_vals);
                 for (params[0..nparams], param_vals, args) |val, *out, arg| {
@@ -353,100 +465,7 @@ pub const ModManager = struct {
         }.callback, null, null), null);
     }
 
-    fn isMemory64(module: ?*c.wasmtime_module_t) bool {
-        var exports: c.wasm_exporttype_vec_t = undefined;
-        c.wasmtime_module_exports(module, &exports);
-        defer c.wasm_exporttype_vec_delete(&exports);
-
-        for (exports.data[0..exports.size]) |exp| {
-            const ty = c.wasm_exporttype_type(exp);
-            if (c.wasm_externtype_kind(ty) == c.WASM_EXTERN_MEMORY) {
-                const mem_ty = c.wasm_externtype_as_memorytype_const(ty);
-                return c.wasmtime_memorytype_is64(mem_ty);
-            }
-        }
-        return false;
-    }
-
-    pub fn findMod(self: *ModManager, name: []const u8) ?*Mod {
-        for (self.mods.items) |mod| {
-            if (std.mem.eql(u8, mod.name, name)) {
-                return mod;
-            }
-        }
-        return null;
-    }
-
-    pub fn loadMod(self: *ModManager, name: []const u8, path: []const u8) !void {
-        const wasm_bytes = main.files.cwd().read(main.stackAllocator, path) catch {
-            std.log.err("Missing Modding.wasm", .{});
-            return;
-        };
-        defer main.stackAllocator.free(wasm_bytes);
-
-        const mod = self.allocator.create(Mod);
-        errdefer self.allocator.destroy(mod);
-
-        const store = c.wasmtime_store_new(self.engine, mod, null) orelse return error.WasmError;
-        errdefer c.wasmtime_store_delete(store);
-        const context = c.wasmtime_store_context(store) orelse return error.WasmError;
-
-        const wasi_config: ?*c.wasi_config_t = c.wasi_config_new();
-        c.wasi_config_inherit_stdout(wasi_config);
-        c.wasi_config_inherit_stderr(wasi_config);
-        try wrapError(c.wasmtime_context_set_wasi(context, wasi_config), null);
-
-        var module: ?*c.wasmtime_module_t = null;
-        try wrapError(c.wasmtime_module_new(self.engine, wasm_bytes.ptr, wasm_bytes.len, &module), null);
-        defer c.wasmtime_module_delete(module);
-
-        const linker = if (isMemory64(module)) self.linker64 else self.linker32;
-
-        var instance: c.wasmtime_instance_t = undefined;
-        var trap: ?*c.wasm_trap_t = null;
-        try wrapError(c.wasmtime_linker_instantiate(linker, context, module, &instance, &trap), trap);
-
-        var mem_ext: c.wasmtime_extern_t = undefined;
-        if (!c.wasmtime_instance_export_get(context, &instance, "memory".ptr, 6, &mem_ext) or mem_ext.kind != c.WASMTIME_EXTERN_MEMORY) {
-            return error.MissingMemory;
-        }
-
-        const owned_name = self.allocator.dupe(u8, name);
-        errdefer self.allocator.free(owned_name);
-
-        mod.* = Mod{
-            .allocator = self.allocator,
-            .name = owned_name,
-            .manager = self,
-
-            .store = store,
-            .context = context,
-            .instance = instance,
-
-            .memory_ext = mem_ext.of.memory,
-            .memory_mode = if (isMemory64(module)) .m64 else .m32,
-            .alloc_fn = undefined,
-            .free_fn = undefined,
-        };
-
-        if (mod.getExportedFunc("alloc")) |func| {
-            mod.alloc_fn = func;
-        } else {
-            return error.MissingAlloc;
-        }
-        if (mod.getExportedFunc("free")) |func| {
-            mod.free_fn = func;
-        } else {
-            return error.MissingFree;
-        }
-        if (mod.getExportedFunc("_initialize")) |func| {
-            _ = try mod.call(&func, &.{}, &.{});
-        }
-
-        self.mods.append(self.allocator, mod);
-    }
-
-    pub fn loadModStage(self: *ModManager, func_name: []const u8) !void {
+    pub fn loadModStage(self: *Runtime, func_name: []const u8) !void {
         for (self.mods.items) |mod| {
             mod.current_state_finished = false;
             mod.children.clearRetainingCapacity();
@@ -480,6 +499,11 @@ pub const ModManager = struct {
             }
         }
     }
+
+    pub fn loadMod(self: *Runtime, name: []const u8, path: []const u8) !void {
+        const mod = try Mod.init(self.allocator, self, name, path);
+        self.mods.append(self.allocator, mod);
+    }
 };
 
 fn wrapError(err: ?*c.wasmtime_error_t, trap: ?*c.wasm_trap_t) !void {
@@ -508,244 +532,4 @@ fn wrapError(err: ?*c.wasmtime_error_t, trap: ?*c.wasm_trap_t) !void {
 
         return error.WasmTrap;
     }
-}
-
-fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
-
-    const path = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "load_asset: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-
-    const data = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
-        const msg = "load_asset: invalid data pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-
-    std.log.info("Loaded asset '{s}' ({d} bytes)\n", .{path, data.len});
-
-    const trimmedPath = std.mem.trimStart(u8, path, "/\\");
-
-    const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{ "serverAssets", mod.name }) catch unreachable;
-    defer main.stackAllocator.free(basePath);
-
-    const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, trimmedPath}) catch unreachable;
-    defer main.stackAllocator.free(joinedPath);
-
-    if (!std.mem.startsWith(u8, joinedPath, basePath)) {
-        const msg = "load_asset: invalid path";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    }
-
-    if (!std.Io.Dir.path.isSep(joinedPath[0]) and !std.Io.Dir.path.isSep(joinedPath[basePath.len])) {
-        const msg = "load_asset: invalid path";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    }
-
-    var splitter = std.mem.splitBackwardsScalar(u8, joinedPath, '/');
-    _ = splitter.first();
-
-    main.files.cubyzDir().makePath(splitter.rest()) catch |err |{
-        const msg = main.stackAllocator.print("load_asset: failed to create file path: {s}", .{@errorName(err)});
-        defer main.stackAllocator.free(msg);
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-
-    main.files.cubyzDir().write(joinedPath, data) catch |err |{
-        const msg = main.stackAllocator.print("load_asset: failed to write to file: {s}", .{@errorName(err)});
-        defer main.stackAllocator.free(msg);
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-
-    return null;
-}
-
-fn registerCommandCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
-
-    const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "register_command: invalid name pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const desc = mod.raw(mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse {
-        const msg = "register_command: invalid desc pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const usage = mod.raw(mod.readSlice(args[4].ptr, args[5].ptr) catch null orelse {
-        const msg = "register_command: invalid usage pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const perm = mod.raw(mod.readSlice(args[6].ptr, args[7].ptr) catch null orelse {
-        const msg = "register_command: invalid perm pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    const func = mod.getIndirectFunc(args[8].ptr) orelse {
-        const msg = "register_command: invalid callback";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    main.server.command.registerCommandCallback(name, desc, usage, perm, func, args[9].ptr, mod);
-    std.log.info("Registered command: {s}\n", .{name});
-    return null;
-}
-
-fn sendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
-
-    const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "load_asset: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    main.server.sendMessage("{s}", .{message});
-    return null;
-}
-
-fn hasCycle(mod: *Mod) bool {
-    if (mod.visit_state == .visiting) return true;
-    if (mod.visit_state == .done) return false;
-
-    mod.visit_state = .visiting;
-
-    for (mod.dependencies.items) |dep| {
-        if (hasCycle(dep)) return true;
-    }
-
-    mod.visit_state = .done;
-    return false;
-}
-
-fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-
-    const name = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "load_asset: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    
-    if (mod.manager.findMod(name)) |required| {
-        mod.dependencies.append(mod.allocator, required);
-
-        for (mod.manager.mods.items) |entry| {
-            entry.visit_state = .unvisited;
-        }
-
-        if (hasCycle(mod)) {
-            const msg = main.stackAllocator.print(
-                "require_module: circular dependency: {s} requires {s}",
-                .{ mod.name, required.name },
-            );
-            defer main.stackAllocator.free(msg);
-            return c.wasmtime_trap_new(msg.ptr, msg.len);
-        }
-
-        if (!required.current_state_finished) {
-            required.children.append(required.allocator, mod);
-        }
-
-        rets[0] = .{ .i32 = @intFromBool(required.current_state_finished) };
-        return null;
-    }
-
-    const msg = main.stackAllocator.print("require_module: requested module {s} does not exist", .{name});
-    defer main.stackAllocator.free(msg);
-    return c.wasmtime_trap_new(msg.ptr, msg.len);
-}
-
-fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_get_name: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    rets[0] = .{ .u32 = @intCast(user.name.len) };
-
-    const name = mod.readSlice(args[1].ptr, args[2].ptr) catch {
-        const msg = "user_get_name: invalid path pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    } orelse {
-        return null;
-    };
-
-    const copy_len = @min(name.len, user.name.len);
-
-    @memcpy(
-        mod.raw(.{ .ptr = name.ptr, .len = copy_len }),
-        user.name[0..copy_len],
-    );
-
-    return null;
-}
-
-fn userGetPositionCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
-
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_get_position: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-
-    const pos = user.player().pos;
-    for (@as([3]f64, pos), [3]usize{1, 2, 3}) |axis, idx| {
-        const ptr = mod.check(f64, args[idx].ptr) catch {
-            const msg = "user_get_position: invalid position ptr";
-            return c.wasmtime_trap_new(msg.ptr, msg.len);
-        };
-        mod.set(f64, ptr, axis);
-    }
-
-    return null;
-}
-
-fn userTeleportCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = mod;
-    _ = rets;
-
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_teleport: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-    for ([3]usize{1, 2, 3}) |idx| {
-        if (!std.math.isFinite(args[idx].f64)) {
-            const msg = "user_teleport: coordinates must be finite";
-            return c.wasmtime_trap_new(msg.ptr, msg.len);
-        }
-    }
-
-    main.network.protocols.generic_update.sendTPCoordinates(user.conn, .{args[1].f64, args[2].f64, args[3].f64});
-    return null;
-}
-
-fn userSendMessageCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
-
-    const user = main.server.getUserByIndex(@intCast(args[0].u32)) orelse {
-        const msg = "user_send_message: invalid user index";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    };
-
-    const message = mod.raw(mod.readSlice(args[1].ptr, args[2].ptr) catch null orelse {
-        const msg = "user_send_message: invalid message pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    user.sendRawMessage(message);
-    return null;
-}
-
-fn serverLogCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
-    _ = env;
-    _ = rets;
-
-    const message = mod.raw(mod.readSlice(args[0].ptr, args[1].ptr) catch null orelse {
-        const msg = "server_log: invalid message pointer or length";
-        return c.wasmtime_trap_new(msg.ptr, msg.len);
-    });
-    main.log.server("{s}", .{message});
-    return null;
 }

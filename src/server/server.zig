@@ -19,7 +19,7 @@ const Mask = main.blueprint.Mask;
 const NeverFailingAllocator = main.heap.NeverFailingAllocator;
 const CircularBufferQueue = main.utils.CircularBufferQueue;
 const sync = main.sync;
-const ModManager = main.wasm.ModManager;
+const wasm = main.wasm;
 
 pub const BlockUpdateSystem = @import("BlockUpdateSystem.zig");
 pub const world_zig = @import("world.zig");
@@ -581,7 +581,7 @@ var users: main.ListManaged(*User) = undefined;
 var userDeinitList: main.utils.ConcurrentQueue(*User) = undefined;
 var userConnectList: main.utils.ConcurrentQueue(*User) = undefined;
 
-pub var modManager: ModManager = undefined;
+pub var modManager: wasm.Runtime = undefined;
 
 pub var connectionManager: *ConnectionManager = undefined;
 
@@ -597,7 +597,7 @@ fn init(name: []const u8, singlePlayerPort: ?u16, mode: ServerWorld.Mode) void {
 	std.debug.assert(world == null); // There can only be one world.
 	command.init();
 
-	modManager = ModManager.init(main.globalAllocator, .server) catch |err| {
+	modManager = wasm.Runtime.init(main.globalAllocator, .server, &main.modding.funcs) catch |err| {
 		std.log.err("Failed to initialize mod manager: {s}", .{@errorName(err)});
 		@panic("Could not initialize mod manager");
 	};

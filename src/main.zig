@@ -40,8 +40,9 @@ pub const Tag = tag.Tag;
 pub const utils = @import("utils.zig");
 pub const vec = @import("vec.zig");
 const zon = @import("zon.zig");
-pub const wasm = @import("wasm.zig");
 pub const ZonElement = zon.ZonElement;
+pub const wasm = @import("wasm.zig");
+pub const modding = @import("modding.zig");
 
 const file_monitor = utils.file_monitor;
 
@@ -298,7 +299,7 @@ pub var lastDeltaTime = std.atomic.Value(f64).init(0);
 
 var shouldExitToMenu = std.atomic.Value(bool).init(false);
 
-pub var modManager: wasm.ModManager = undefined;
+pub var modManager: wasm.Runtime = undefined;
 
 pub fn exitToMenu() void {
 	shouldExitToMenu.store(true, .monotonic);
@@ -359,7 +360,7 @@ pub fn main(args: std.process.Init.Minimal) void { // MARK: main()
 	settings.init();
 	defer settings.deinit();
 
-	modManager = wasm.ModManager.init(globalAllocator, .client) catch |err| {
+	modManager = wasm.Runtime.init(globalAllocator, .client, &modding.funcs) catch |err| {
 		std.log.err("Failed to initialize mod manager: {s}", .{@errorName(err)});
 		return;
 	};
