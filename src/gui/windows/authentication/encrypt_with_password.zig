@@ -99,7 +99,7 @@ pub fn onOpen() void {
 	innerList.add(encryptWithPasswordCheckbox);
 	passwordRow = HorizontalList.init();
 	passwordRow.add(Label.init(.{0, 0}, 130, "Local Password:", .left));
-	passwordTextField = TextInput.init(.{0, 0}, width - 130, 22, "", .{.onNewline = .{}});
+	passwordTextField = TextInput.init(.{0, 0}, width - 130, 22, "", .{.onNewline = .empty});
 	passwordRow.add(passwordTextField);
 	passwordRow.finish(.{0, 0}, .center);
 	innerList.add(passwordRow);

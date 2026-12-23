@@ -98,7 +98,7 @@ pub fn globalDeinit() void {
 }
 
 const Options = struct {
-	onAction: main.callbacks.SimpleCallback = .{},
+	onAction: main.callbacks.SimpleCallback = .empty,
 	disabled: bool = false,
 	hideBackground: bool = false,
 	border: f32 = 4,

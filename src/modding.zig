@@ -53,6 +53,9 @@ pub const funcs = [_]wasm.FuncDecl{
 	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{}, .name = "window_set_id", .func = windowSetIdCallback, .side = .client },
 	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{ .u32 }, .name = "window_get_id", .func = windowGetIdCallback, .side = .client },
 
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_data", .func = windowSetDataCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .ptr }, .name = "window_get_data", .func = windowGetDataCallback, .side = .client },
+
 	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_show_title_bar", .func = windowSetShowTitleBarCallback, .side = .client },
 	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_show_title_bar", .func = windowGetShowTitleBarCallback, .side = .client },
 
@@ -75,6 +78,10 @@ pub const funcs = [_]wasm.FuncDecl{
 	.{ .args = &.{ .u32, .u32, .ptr, .ptr, .ptr, .ptr, .ptr }, .rets = &.{}, .name = "window_get_relative_position", .func = windowGetRelativePositionCallback, .side = .client },
 
 	.{ .args = &.{ .ptr, .f32, .ptr, .ptr, .u32 }, .rets = &.{ .u32 }, .name = "label_init", .func = labelInitCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{}, .name = "label_update_text", .func = labelUpdateTextCallback, .side = .client },
+
+	.{ .args = &.{ .ptr, .f32, .ptr, .ptr, .ptr, .ptr, .u32, .u32, .f32 }, .rets = &.{ .u32 }, .name = "button_init", .func = buttonInitCallback, .side = .client },
+	.{ .args = &.{ .u32 }, .rets = &.{ .u32 }, .name = "button_inner_label", .func = buttonInnerLabelCallback, .side = .client },
 };
 
 fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
@@ -674,6 +681,29 @@ fn windowGetIdCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
 	return null;
 }
 
+fn windowSetDataCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_id");
+
+	win.data = args[1].ptr;
+
+	return null;
+}
+
+fn windowGetDataCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_id");
+
+	rets[0] = .{ .ptr = @intCast(win.data) };
+
+	return null;
+}
+
 fn windowSetHasBackgroundCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
 	_ = env;
 	_ = mod;
@@ -881,7 +911,7 @@ fn labelInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 
 	const maxWidth = args[1].f32;
 
-	const allocation = mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse return invalidPointer("window_set_id");
+	const allocation = mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse return invalidPointer("label_init");
 
 	const text = mod.raw(allocation);
 
@@ -897,5 +927,91 @@ fn labelInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 
 	const label = main.gui.GuiComponent.Label.init(pos, maxWidth, text, alignment);
 	rets[0] = .{ .u32 = @backingInt(label.index) };
+	return null;
+}
+
+fn labelUpdateTextCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = rets;
+
+	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
+		const msg = "label_update_text: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	if (component != .label) {
+		const msg = "label_update_text: invalid component, must be a label";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const allocation = mod.readSlice(args[1].ptr, args[2].ptr) catch null orelse return invalidPointer("label_update_text");
+
+	const text = mod.raw(allocation);
+	component.label.updateText(text);
+
+	return null;
+}
+
+fn buttonInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+
+	const ptr = mod.check([2]f32, args[0].ptr) catch return invalidPointer("label_init");
+
+	const pos_mem = mod.memory()[ptr.ptr .. ptr.ptr + ptr.len];
+	const pos: main.vec.Vec2f = .{
+		std.mem.bytesToValue(f32, pos_mem[0..4]),
+		std.mem.bytesToValue(f32, pos_mem[4..8]),
+	};
+
+	const maxWidth = args[1].f32;
+
+	const allocation = mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse return invalidPointer("label_init");
+
+	const text = mod.raw(allocation);
+
+	const callback = mod.getIndirectFunc(args[4].ptr) orelse {
+		const msg = "register_window: invalid callback";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+
+	const data = args[5].ptr;
+
+	const disabled = args[6].u32 != 0;
+	const hideBackground = args[7].u32 != 0;
+	const border = args[8].f32;
+
+	const button = main.gui.GuiComponent.Button.initText(pos, maxWidth, text, .{
+		.onAction = .{ .wasm = .{
+			.inner = callback,
+			.data = data,
+			.mod = mod,
+		} },
+		.disabled = disabled,
+		.hideBackground = hideBackground,
+		.border = border,
+	});
+	rets[0] = .{ .u32 = @backingInt(button.index) };
+	return null;
+}
+
+fn buttonInnerLabelCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
+		const msg = "button_inner_label: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	if (component != .button) {
+		const msg = "button_inner_label: invalid component, must be a button";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	if (component.button.child != .label) {
+		const msg = "button_inner_label: invalid child component, must be a label";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+	
+	rets[0] = .{ .u32 = @backingInt(component.button.child.index()) };
+
 	return null;
 }

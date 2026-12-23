@@ -58,6 +58,7 @@ closeable: bool = true,
 isHud: bool = false,
 titleBar: ?*GuiComponent.HorizontalList = null,
 
+data: u64 = 0,
 index: u32 = undefined,
 
 shiftClickableInventory: ?main.items.Inventory.ClientInventory = null,

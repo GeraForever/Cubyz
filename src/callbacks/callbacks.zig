@@ -1,4 +1,5 @@
 const std = @import("std");
+const c = @import("c");
 
 const main = @import("main");
 const Block = main.blocks.Block;
@@ -80,9 +81,18 @@ fn Callback(_Params: type, list: type) type {
 	};
 }
 
-pub const SimpleCallback = struct {
-	data: *anyopaque = undefined,
-	inner: ?*const fn (*anyopaque) void = null,
+pub const SimpleCallback = union(enum) {
+	code: struct {
+		data: *anyopaque = undefined,
+		inner: ?*const fn (*anyopaque) void = null,
+	},
+	wasm: struct {
+		inner: c.wasmtime_func_t,
+		data: u64,
+		mod: *main.wasm.Mod,
+	},
+
+	pub const empty: SimpleCallback = .{ .code = .{} };
 
 	fn genericWrapper(callbackFunction: fn () void) *const fn (*anyopaque) void {
 		return &struct {
@@ -94,28 +104,41 @@ pub const SimpleCallback = struct {
 
 	pub fn init(comptime callbackFunction: fn () void) SimpleCallback {
 		return .{
-			.inner = genericWrapper(callbackFunction),
+			.code = .{
+				.inner = genericWrapper(callbackFunction),
+			},
 		};
 	}
 
 	pub fn initWithPtr(callbackFunction: anytype, data: *anyopaque) SimpleCallback {
 		return .{
-			.inner = main.meta.castFunctionSelfToAnyopaque(callbackFunction),
-			.data = data,
+			.code = .{
+				.inner = main.meta.castFunctionSelfToAnyopaque(callbackFunction),
+				.data = data,
+			},
 		};
 	}
 
 	pub fn initWithInt(callbackFunction: fn (usize) void, data: usize) SimpleCallback {
 		@setRuntimeSafety(false);
 		return .{
-			.inner = @ptrCast(&callbackFunction),
-			.data = @ptrFromInt(data),
+			.code = .{
+				.inner = @ptrCast(&callbackFunction),
+				.data = @ptrFromInt(data),
+			}
 		};
 	}
 
 	pub fn run(self: SimpleCallback) void {
-		if (self.inner) |callback| {
-			callback(self.data);
+		switch (self) {
+			.code => |impl| {
+				if (impl.inner) |callback| {
+					callback(impl.data);
+				}
+			},
+			.wasm => |impl| {
+				_ = impl.mod.call(&impl.inner, &.{ .{.ptr = impl.data} }, &.{}) catch return;
+			}
 		}
 	}
 };

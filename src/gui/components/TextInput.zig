@@ -49,10 +49,10 @@ pub fn globalDeinit() void {
 
 const Options = struct {
 	disabled: bool = false,
-	onNewline: main.callbacks.SimpleCallback = .{},
-	onUp: main.callbacks.SimpleCallback = .{},
-	onDown: main.callbacks.SimpleCallback = .{},
-	onUpdate: main.callbacks.SimpleCallback = .{},
+	onNewline: main.callbacks.SimpleCallback = .empty,
+	onUp: main.callbacks.SimpleCallback = .empty,
+	onDown: main.callbacks.SimpleCallback = .empty,
+	onUpdate: main.callbacks.SimpleCallback = .empty,
 };
 
 pub fn init(pos: Vec2f, maxWidth: f32, maxHeight: f32, text: []const u8, options: Options) *TextInput {
@@ -486,7 +486,7 @@ pub fn cut(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 }
 
 pub fn newline(self: *TextInput, mods: main.Window.Key.Modifiers) void {
-	if (!mods.shift and self.options.onNewline.inner != null and !self.options.disabled) {
+	if (!mods.shift and !self.options.disabled) {
 		self.options.onNewline.run();
 		return;
 	}
