@@ -82,6 +82,12 @@ pub const funcs = [_]wasm.FuncDecl{
 
 	.{ .args = &.{ .ptr, .f32, .ptr, .ptr, .ptr, .ptr, .u32, .u32, .f32 }, .rets = &.{ .u32 }, .name = "button_init", .func = buttonInitCallback, .side = .client },
 	.{ .args = &.{ .u32 }, .rets = &.{ .u32 }, .name = "button_inner_label", .func = buttonInnerLabelCallback, .side = .client },
+
+	.{ .args = &.{ .ptr, .f32, .f32 }, .rets = &.{ .u32 }, .name = "vertical_list_init", .func = verticalListInitCallback, .side = .client },
+	.{ .args = &.{ .u32, .u32 }, .rets = &.{}, .name = "vertical_list_add", .func = verticalListAddCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr, .u32 }, .rets = &.{}, .name = "vertical_list_set", .func = verticalListSetCallback, .side = .client },
+	.{ .args = &.{ .u32, .ptr }, .rets = &.{ .u32 }, .name = "vertical_list_get", .func = verticalListGetCallback, .side = .client },
+	.{ .args = &.{ .u32, .u32 }, .rets = &.{}, .name = "vertical_list_finish", .func = verticalListFinishCallback, .side = .client },
 };
 
 fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
@@ -954,7 +960,7 @@ fn labelUpdateTextCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
 fn buttonInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
 	_ = env;
 
-	const ptr = mod.check([2]f32, args[0].ptr) catch return invalidPointer("label_init");
+	const ptr = mod.check([2]f32, args[0].ptr) catch return invalidPointer("button_init");
 
 	const pos_mem = mod.memory()[ptr.ptr .. ptr.ptr + ptr.len];
 	const pos: main.vec.Vec2f = .{
@@ -964,12 +970,12 @@ fn buttonInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Va
 
 	const maxWidth = args[1].f32;
 
-	const allocation = mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse return invalidPointer("label_init");
+	const allocation = mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse return invalidPointer("button_init");
 
 	const text = mod.raw(allocation);
 
 	const callback = mod.getIndirectFunc(args[4].ptr) orelse {
-		const msg = "register_window: invalid callback";
+		const msg = "button_init: invalid callback";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	};
 
@@ -1012,6 +1018,131 @@ fn buttonInnerLabelCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets
 	}
 	
 	rets[0] = .{ .u32 = @backingInt(component.button.child.index()) };
+
+	return null;
+}
+
+fn verticalListInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+
+	const ptr = mod.check([2]f32, args[0].ptr) catch return invalidPointer("vertical_list_init");
+
+	const pos_mem = mod.memory()[ptr.ptr .. ptr.ptr + ptr.len];
+	const pos: main.vec.Vec2f = .{
+		std.mem.bytesToValue(f32, pos_mem[0..4]),
+		std.mem.bytesToValue(f32, pos_mem[4..8]),
+	};
+
+	const maxHeight = args[1].f32;
+	const padding = args[2].f32;
+
+	const list = main.gui.GuiComponent.VerticalList.init(pos, maxHeight, padding);
+	rets[0] = .{ .u32 = @backingInt(list.index) };
+	return null;
+}
+
+fn verticalListAddCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
+		const msg = "vertical_list_add: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	if (component != .verticalList) {
+		const msg = "vertical_list_add: invalid component, must be a vertical_list";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const child = main.gui.getComponent(@fromBackingInt(args[1].u32)) orelse {
+		const msg = "vertical_list_add: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	component.verticalList.add(child);
+
+	return null;
+}
+
+fn verticalListSetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
+		const msg = "vertical_list_set: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	if (component != .verticalList) {
+		const msg = "vertical_list_set: invalid component, must be a vertical_list";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const index = args[1].ptr;
+
+	if (index >= component.verticalList.children.items.len) {
+		const msg = "vertical_list_set: invalid list index";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const child = main.gui.getComponent(@fromBackingInt(args[2].u32)) orelse {
+		const msg = "vertical_list_set: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	component.verticalList.children.items[@intCast(index)] = child;
+
+	return null;
+}
+
+fn verticalListGetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+
+	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
+		const msg = "vertical_list_get: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	if (component != .verticalList) {
+		const msg = "vertical_list_get: invalid component, must be a vertical_list";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const index = args[1].ptr;
+
+	if (index >= component.verticalList.children.items.len) {
+		const msg = "vertical_list_set: invalid list index";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+	
+	rets[0] = .{ .u32 = @backingInt(component.verticalList.children.items[@intCast(index)]) };
+	return null;
+}
+
+fn verticalListFinishCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+	_ = mod;
+	_ = rets;
+
+	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
+		const msg = "vertical_list_finish: invalid component";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+	if (component != .verticalList) {
+		const msg = "vertical_list_finish: invalid component, must be a vertical_list";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	}
+
+	const alignment: main.graphics.TextBuffer.Alignment = switch (args[1].u32) {
+		0 => .left,
+		1 => .center,
+		2 => .right,
+		else => {
+			const msg = "vertical_list_finish: invalid alignment";
+			return c.wasmtime_trap_new(msg.ptr, msg.len);
+		}
+	};
+
+	component.verticalList.finish(alignment);
 
 	return null;
 }
