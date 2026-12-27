@@ -161,7 +161,7 @@ pub const Mod = struct {
 
 		const params = main.stackAllocator.alloc(c.wasmtime_val_t, args.len);
 		defer main.stackAllocator.free(params);
-		
+
 		const results = main.stackAllocator.alloc(c.wasmtime_val_t, ret_typs.len);
 		defer main.stackAllocator.free(results);
 
@@ -243,7 +243,7 @@ pub const Mod = struct {
 	}
 
 	pub fn raw(self: Mod, allocation: Allocation) []u8 {
-		return self.memory()[allocation.ptr..allocation.ptr + allocation.len];
+		return self.memory()[allocation.ptr .. allocation.ptr + allocation.len];
 	}
 };
 
@@ -273,7 +273,7 @@ pub const ValType = enum {
 			.f64 => c.wasm_valtype_new_f64(),
 			.externref => c.wasm_valtype_new_externref(),
 			.funcref => c.wasm_valtype_new_funcref(),
-			.ptr => c.wasm_valtype_new(switch(memory_mode) {
+			.ptr => c.wasm_valtype_new(switch (memory_mode) {
 				.m32 => c.WASM_I32,
 				.m64 => c.WASM_I64,
 			}),
@@ -294,31 +294,31 @@ pub const Val = union(ValType) {
 
 	pub fn fromVal(typ: ValType, val: c.wasmtime_val_t) Val {
 		return switch (typ) {
-			.i32 => .{ .i32 = val.of.i32 },
-			.u32 => .{ .u32 = @bitCast(val.of.i32) },
-			.i64 => .{ .i64 = val.of.i64 },
-			.u64 => .{ .u64 = @bitCast(val.of.i64) },
-			.f32 => .{ .f32 = val.of.f32 },
-			.f64 => .{ .f64 = val.of.f64 },
-			.externref => .{ .externref = val.of.externref },
-			.funcref => .{ .funcref = val.of.funcref },
-			.ptr => .{ .ptr = if (val.kind == c.WASM_I32) @intCast(val.of.i32) else @bitCast(val.of.i64) }
+			.i32 => .{.i32 = val.of.i32},
+			.u32 => .{.u32 = @bitCast(val.of.i32)},
+			.i64 => .{.i64 = val.of.i64},
+			.u64 => .{.u64 = @bitCast(val.of.i64)},
+			.f32 => .{.f32 = val.of.f32},
+			.f64 => .{.f64 = val.of.f64},
+			.externref => .{.externref = val.of.externref},
+			.funcref => .{.funcref = val.of.funcref},
+			.ptr => .{.ptr = if (val.kind == c.WASM_I32) @intCast(val.of.i32) else @bitCast(val.of.i64)},
 		};
 	}
 
 	pub fn toVal(self: Val, memory_mode: MemoryMode) c.wasmtime_val_t {
 		return switch (self) {
-			.i32 => |i| .{ .kind = c.WASM_I32, .of = .{ .i32 = i } },
-			.u32 => |i| .{ .kind = c.WASM_I32, .of = .{ .i32 = @bitCast(i) } },
-			.i64 => |i| .{ .kind = c.WASM_I64, .of = .{ .i64 = i } },
-			.u64 => |i| .{ .kind = c.WASM_I64, .of = .{ .i64 = @bitCast(i) } },
-			.f32 => |f| .{ .kind = c.WASM_F32, .of = .{ .f32 = f } },
-			.f64 => |f| .{ .kind = c.WASM_F64, .of = .{ .f64 = f } },
-			.externref => |ext| .{ .kind = c.WASM_EXTERNREF, .of = .{ .externref = ext } },
-			.funcref => |func| .{ .kind = c.WASM_FUNCREF, .of = .{ .funcref = func } },
+			.i32 => |i| .{.kind = c.WASM_I32, .of = .{.i32 = i}},
+			.u32 => |i| .{.kind = c.WASM_I32, .of = .{.i32 = @bitCast(i)}},
+			.i64 => |i| .{.kind = c.WASM_I64, .of = .{.i64 = i}},
+			.u64 => |i| .{.kind = c.WASM_I64, .of = .{.i64 = @bitCast(i)}},
+			.f32 => |f| .{.kind = c.WASM_F32, .of = .{.f32 = f}},
+			.f64 => |f| .{.kind = c.WASM_F64, .of = .{.f64 = f}},
+			.externref => |ext| .{.kind = c.WASM_EXTERNREF, .of = .{.externref = ext}},
+			.funcref => |func| .{.kind = c.WASM_FUNCREF, .of = .{.funcref = func}},
 			.ptr => |p| switch (memory_mode) {
-				.m32 => .{ .kind = c.WASM_I32, .of = .{ .i32 = @intCast(p) } },
-				.m64 => .{ .kind = c.WASM_I64, .of = .{ .i64 = @bitCast(p) } },
+				.m32 => .{.kind = c.WASM_I32, .of = .{.i32 = @intCast(p)}},
+				.m64 => .{.kind = c.WASM_I64, .of = .{.i64 = @bitCast(p)}},
 			},
 		};
 	}
@@ -344,13 +344,13 @@ pub fn Callable(F: type) type {
 			defer main.stackAllocator.free(wasm_args);
 
 			@memcpy(wasm_args[0..args.len], args);
-			wasm_args[args.len] = .{ .ptr = self.wasm.data };
+			wasm_args[args.len] = .{.ptr = self.wasm.data};
 			return self.wasm.mod.call(&self.wasm.exec, wasm_args, ret_typs);
 		}
 	};
 }
 
-const Callback = fn(env: ?*anyopaque, mod: *Mod, args: []const Val, ret: []Val) ?*c.wasm_trap_t;
+const Callback = fn (env: ?*anyopaque, mod: *Mod, args: []const Val, ret: []Val) ?*c.wasm_trap_t;
 
 pub const FuncDecl = struct {
 	args: []const ValType,

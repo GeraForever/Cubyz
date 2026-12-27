@@ -37,7 +37,7 @@ pub const GuiComponent = union(enum) { // MARK: GuiComponent
 		switch (self) {
 			inline else => |impl| {
 				return impl.index;
-			}
+			},
 		}
 	}
 

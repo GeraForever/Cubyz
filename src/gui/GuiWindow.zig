@@ -72,9 +72,9 @@ updateSelectedFn: *const fn () void = &defaultFunction,
 /// Called every frame for the currently hovered window.
 updateHoveredFn: *const fn () main.callbacks.Result = &defaultFunctionWithResult,
 
-onOpenFn: main.wasm.Callable(fn () void) = .{ .code = &defaultFunction },
+onOpenFn: main.wasm.Callable(fn () void) = .{.code = &defaultFunction},
 
-onCloseFn: main.wasm.Callable(fn () void) = .{ .code = &defaultFunction },
+onCloseFn: main.wasm.Callable(fn () void) = .{.code = &defaultFunction},
 
 pub fn onOpen(self: *const GuiWindow) void {
 	switch (self.onOpenFn) {
@@ -86,7 +86,7 @@ pub fn onOpen(self: *const GuiWindow) void {
 				std.log.err("Failed to open wasm window", .{});
 				return;
 			};
-		}
+		},
 	}
 }
 
@@ -100,7 +100,7 @@ pub fn onClose(self: *const GuiWindow) void {
 				std.log.err("Failed to close wasm window", .{});
 				return;
 			};
-		}
+		},
 	}
 }
 

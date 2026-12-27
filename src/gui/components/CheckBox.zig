@@ -8,6 +8,7 @@ const Texture = graphics.Texture;
 const random = main.random;
 const vec = main.vec;
 const Vec2f = vec.Vec2f;
+const wasm = main.wasm;
 
 const gui = @import("../gui.zig");
 const GuiComponent = gui.GuiComponent;
@@ -31,7 +32,7 @@ size: Vec2f,
 state: bool = false,
 pressed: bool = false,
 hovered: bool = false,
-onAction: *const fn (bool) void,
+onAction: wasm.Callable(fn (bool) void),
 label: *Label,
 index: gui.ComponentId = undefined,
 
@@ -60,7 +61,21 @@ pub fn init(pos: Vec2f, width: f32, text: []const u8, initialValue: bool, onActi
 		.pos = pos,
 		.size = Vec2f{@max(width, label.size[0] + 3*border + boxSize), label.size[1] + 3*border},
 		.state = initialValue,
-		.onAction = onAction,
+		.onAction = .{.code = onAction},
+		.label = label,
+	};
+	self.index = gui.registerComponent(self.toComponent());
+	return self;
+}
+
+pub fn initWasm(pos: Vec2f, width: f32, text: []const u8, initialValue: bool, callable: wasm.Callable(fn (bool) void)) *CheckBox {
+	const label = Label.init(undefined, width - 3*border - boxSize, text, .left);
+	const self = main.globalAllocator.create(CheckBox);
+	self.* = CheckBox{
+		.pos = pos,
+		.size = Vec2f{@max(width, label.size[0] + 3*border + boxSize), label.size[1] + 3*border},
+		.state = initialValue,
+		.onAction = callable,
 		.label = label,
 	};
 	self.index = gui.registerComponent(self.toComponent());
@@ -92,7 +107,14 @@ pub fn mainButtonReleased(self: *CheckBox, mousePosition: Vec2f) void {
 		self.pressed = false;
 		if (GuiComponent.contains(self.pos, self.size, mousePosition)) {
 			self.state = !self.state;
-			self.onAction(self.state);
+			switch (self.onAction) {
+				.code => {
+					self.onAction.call(.{self.state});
+				},
+				.wasm => {
+					_ = self.onAction.callWasm(&.{.{.u32 = @intFromBool(self.state)}}, &.{}) catch return;
+				},
+			}
 		}
 	}
 }

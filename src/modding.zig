@@ -26,68 +26,70 @@ pub const funcs = [_]wasm.FuncDecl{
 	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "component_get_pos", .func = componentGetPosCallback, .side = .client},
 	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "component_get_size", .func = componentGetSizeCallback, .side = .client},
 
-	.{ .args = &.{ .ptr, .ptr, .ptr, .ptr, .ptr, .ptr }, .rets = &.{ .u32 }, .name = "register_window", .func = registerWindowCallback, .side = .client },
-	.{ .args = &.{}, .rets = &.{}, .name = "update_window_positions", .func = updateWindowPositionsCallback, .side = .client },
+	.{.args = &.{.ptr, .ptr, .ptr, .ptr, .ptr, .ptr}, .rets = &.{.u32}, .name = "register_window", .func = registerWindowCallback, .side = .client},
+	.{.args = &.{}, .rets = &.{}, .name = "update_window_positions", .func = updateWindowPositionsCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .u32 }, .rets = &.{}, .name = "window_set_root", .func = windowSetRootCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_root", .func = windowGetRootCallback, .side = .client },
+	.{.args = &.{.u32, .u32}, .rets = &.{}, .name = "window_set_root", .func = windowSetRootCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_get_root", .func = windowGetRootCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .u32 }, .rets = &.{}, .name = "window_set_title_bar", .func = windowSetTitleBarCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_title_bar", .func = windowGetTitleBarCallback, .side = .client },
+	.{.args = &.{.u32, .u32}, .rets = &.{}, .name = "window_set_title_bar", .func = windowSetTitleBarCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_get_title_bar", .func = windowGetTitleBarCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_pos", .func = windowSetPosCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_pos", .func = windowGetPosCallback, .side = .client },
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_set_pos", .func = windowSetPosCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_get_pos", .func = windowGetPosCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_size", .func = windowSetSizeCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_size", .func = windowGetSizeCallback, .side = .client },
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_set_size", .func = windowSetSizeCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_get_size", .func = windowGetSizeCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_content_size", .func = windowSetContentSizeCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_get_content_size", .func = windowGetContentSizeCallback, .side = .client },
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_set_content_size", .func = windowSetContentSizeCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_get_content_size", .func = windowGetContentSizeCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .f32 }, .rets = &.{}, .name = "window_set_scale", .func = windowSetScaleCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .f32 }, .name = "window_get_scale", .func = windowGetScaleCallback, .side = .client },
+	.{.args = &.{.u32, .f32}, .rets = &.{}, .name = "window_set_scale", .func = windowSetScaleCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.f32}, .name = "window_get_scale", .func = windowGetScaleCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .f32 }, .rets = &.{}, .name = "window_set_spacing", .func = windowSetSpacingCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .f32 }, .name = "window_get_spacing", .func = windowGetSpacingCallback, .side = .client },
+	.{.args = &.{.u32, .f32}, .rets = &.{}, .name = "window_set_spacing", .func = windowSetSpacingCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.f32}, .name = "window_get_spacing", .func = windowGetSpacingCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{}, .name = "window_set_id", .func = windowSetIdCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{ .u32 }, .name = "window_get_id", .func = windowGetIdCallback, .side = .client },
+	.{.args = &.{.u32, .ptr, .ptr}, .rets = &.{}, .name = "window_set_id", .func = windowSetIdCallback, .side = .client},
+	.{.args = &.{.u32, .ptr, .ptr}, .rets = &.{.u32}, .name = "window_get_id", .func = windowGetIdCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{}, .name = "window_set_data", .func = windowSetDataCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .ptr }, .name = "window_get_data", .func = windowGetDataCallback, .side = .client },
+	.{.args = &.{.u32, .ptr}, .rets = &.{}, .name = "window_set_data", .func = windowSetDataCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.ptr}, .name = "window_get_data", .func = windowGetDataCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_show_title_bar", .func = windowSetShowTitleBarCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_show_title_bar", .func = windowGetShowTitleBarCallback, .side = .client },
+	.{.args = &.{.u32, .i32}, .rets = &.{}, .name = "window_set_show_title_bar", .func = windowSetShowTitleBarCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.i32}, .name = "window_get_show_title_bar", .func = windowGetShowTitleBarCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_has_background", .func = windowSetHasBackgroundCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_has_background", .func = windowGetHasBackgroundCallback, .side = .client },
+	.{.args = &.{.u32, .i32}, .rets = &.{}, .name = "window_set_has_background", .func = windowSetHasBackgroundCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.i32}, .name = "window_get_has_background", .func = windowGetHasBackgroundCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_hide_if_mouse_grabbed", .func = windowSetHideIfMouseGrabbedCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_hide_if_mouse_grabbed", .func = windowGetHideIfMouseGrabbedCallback, .side = .client },
+	.{.args = &.{.u32, .i32}, .rets = &.{}, .name = "window_set_hide_if_mouse_grabbed", .func = windowSetHideIfMouseGrabbedCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.i32}, .name = "window_get_hide_if_mouse_grabbed", .func = windowGetHideIfMouseGrabbedCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_close_if_mouse_grabbed", .func = windowSetCloseIfMouseGrabbedCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_close_if_mouse_grabbed", .func = windowGetCloseIfMouseGrabbedCallback, .side = .client },
+	.{.args = &.{.u32, .i32}, .rets = &.{}, .name = "window_set_close_if_mouse_grabbed", .func = windowSetCloseIfMouseGrabbedCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.i32}, .name = "window_get_close_if_mouse_grabbed", .func = windowGetCloseIfMouseGrabbedCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_closeable", .func = windowSetCloseableCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_closeable", .func = windowGetCloseableCallback, .side = .client },
+	.{.args = &.{.u32, .i32}, .rets = &.{}, .name = "window_set_closeable", .func = windowSetCloseableCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.i32}, .name = "window_get_closeable", .func = windowGetCloseableCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .i32 }, .rets = &.{}, .name = "window_set_is_hud", .func = windowSetIsHudCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .i32 }, .name = "window_get_is_hud", .func = windowGetIsHudCallback, .side = .client },
+	.{.args = &.{.u32, .i32}, .rets = &.{}, .name = "window_set_is_hud", .func = windowSetIsHudCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.i32}, .name = "window_get_is_hud", .func = windowGetIsHudCallback, .side = .client},
 
-	.{ .args = &.{ .u32, .u32, .u32, .u32, .f32, .u32, .u32 }, .rets = &.{}, .name = "window_set_relative_position", .func = windowSetRelativePositionCallback, .side = .client },
-	.{ .args = &.{ .u32, .u32, .ptr, .ptr, .ptr, .ptr, .ptr }, .rets = &.{}, .name = "window_get_relative_position", .func = windowGetRelativePositionCallback, .side = .client },
+	.{.args = &.{.u32, .u32, .u32, .u32, .f32, .u32, .u32}, .rets = &.{}, .name = "window_set_relative_position", .func = windowSetRelativePositionCallback, .side = .client},
+	.{.args = &.{.u32, .u32, .ptr, .ptr, .ptr, .ptr, .ptr}, .rets = &.{}, .name = "window_get_relative_position", .func = windowGetRelativePositionCallback, .side = .client},
 
-	.{ .args = &.{ .ptr, .f32, .ptr, .ptr, .u32 }, .rets = &.{ .u32 }, .name = "label_init", .func = labelInitCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr, .ptr }, .rets = &.{}, .name = "label_update_text", .func = labelUpdateTextCallback, .side = .client },
+	.{.args = &.{.ptr, .f32, .ptr, .ptr, .u32}, .rets = &.{.u32}, .name = "label_init", .func = labelInitCallback, .side = .client},
+	.{.args = &.{.u32, .ptr, .ptr}, .rets = &.{}, .name = "label_update_text", .func = labelUpdateTextCallback, .side = .client},
 
-	.{ .args = &.{ .ptr, .f32, .ptr, .ptr, .ptr, .ptr, .u32, .u32, .f32 }, .rets = &.{ .u32 }, .name = "button_init", .func = buttonInitCallback, .side = .client },
-	.{ .args = &.{ .u32 }, .rets = &.{ .u32 }, .name = "button_inner_label", .func = buttonInnerLabelCallback, .side = .client },
+	.{.args = &.{.ptr, .f32, .ptr, .ptr, .ptr, .ptr, .u32, .u32, .f32}, .rets = &.{.u32}, .name = "button_init", .func = buttonInitCallback, .side = .client},
+	.{.args = &.{.u32}, .rets = &.{.u32}, .name = "button_inner_label", .func = buttonInnerLabelCallback, .side = .client},
 
-	.{ .args = &.{ .ptr, .f32, .f32 }, .rets = &.{ .u32 }, .name = "vertical_list_init", .func = verticalListInitCallback, .side = .client },
-	.{ .args = &.{ .u32, .u32 }, .rets = &.{}, .name = "vertical_list_add", .func = verticalListAddCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr, .u32 }, .rets = &.{}, .name = "vertical_list_set", .func = verticalListSetCallback, .side = .client },
-	.{ .args = &.{ .u32, .ptr }, .rets = &.{ .u32 }, .name = "vertical_list_get", .func = verticalListGetCallback, .side = .client },
-	.{ .args = &.{ .u32, .u32 }, .rets = &.{}, .name = "vertical_list_finish", .func = verticalListFinishCallback, .side = .client },
+	.{.args = &.{.ptr, .f32, .ptr, .ptr, .u32, .ptr, .ptr}, .rets = &.{.u32}, .name = "checkbox_init", .func = checkboxInitCallback, .side = .client},
+
+	.{.args = &.{.ptr, .f32, .f32}, .rets = &.{.u32}, .name = "vertical_list_init", .func = verticalListInitCallback, .side = .client},
+	.{.args = &.{.u32, .u32}, .rets = &.{}, .name = "vertical_list_add", .func = verticalListAddCallback, .side = .client},
+	.{.args = &.{.u32, .ptr, .u32}, .rets = &.{}, .name = "vertical_list_set", .func = verticalListSetCallback, .side = .client},
+	.{.args = &.{.u32, .ptr}, .rets = &.{.u32}, .name = "vertical_list_get", .func = verticalListGetCallback, .side = .client},
+	.{.args = &.{.u32, .u32}, .rets = &.{}, .name = "vertical_list_finish", .func = verticalListFinishCallback, .side = .client},
 };
 
 fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
@@ -108,7 +110,7 @@ fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 
 	const trimmedPath = std.mem.trimStart(u8, path, "/\\");
 
-	const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{ "serverAssets", mod.name }) catch unreachable;
+	const basePath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{"serverAssets", mod.name}) catch unreachable;
 	defer main.stackAllocator.free(basePath);
 
 	const joinedPath = std.Io.Dir.path.resolveAllocPosix(main.stackAllocator.allocator, &.{basePath, trimmedPath}) catch unreachable;
@@ -127,13 +129,13 @@ fn loadAssetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 	var splitter = std.mem.splitBackwardsScalar(u8, joinedPath, '/');
 	_ = splitter.first();
 
-	main.files.cubyzDir().makePath(splitter.rest()) catch |err |{
+	main.files.cubyzDir().makePath(splitter.rest()) catch |err| {
 		const msg = main.stackAllocator.print("load_asset: failed to create file path: {s}", .{@errorName(err)});
 		defer main.stackAllocator.free(msg);
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	};
 
-	main.files.cubyzDir().write(joinedPath, data) catch |err |{
+	main.files.cubyzDir().write(joinedPath, data) catch |err| {
 		const msg = main.stackAllocator.print("load_asset: failed to write to file: {s}", .{@errorName(err)});
 		defer main.stackAllocator.free(msg);
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -204,7 +206,7 @@ fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
 		const msg = "load_asset: invalid path pointer or length";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	});
-	
+
 	if (mod.runtime.findMod(name)) |required| {
 		mod.dependencies.append(mod.allocator, required);
 
@@ -215,7 +217,7 @@ fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
 		if (hasCycle(mod)) {
 			const msg = main.stackAllocator.print(
 				"require_module: circular dependency: {s} requires {s}",
-				.{ mod.name, required.name },
+				.{mod.name, required.name},
 			);
 			defer main.stackAllocator.free(msg);
 			return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -225,7 +227,7 @@ fn requireModuleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
 			required.children.append(required.allocator, mod);
 		}
 
-		rets[0] = .{ .i32 = @intFromBool(required.current_state_finished) };
+		rets[0] = .{.i32 = @intFromBool(required.current_state_finished)};
 		return null;
 	}
 
@@ -241,7 +243,7 @@ fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
 		const msg = "user_get_name: invalid user index";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	};
-	rets[0] = .{ .u32 = @intCast(user.name.len) };
+	rets[0] = .{.u32 = @intCast(user.name.len)};
 
 	const name = mod.readSlice(args[1].ptr, args[2].ptr) catch {
 		const msg = "user_get_name: invalid path pointer or length";
@@ -253,7 +255,7 @@ fn getUserNameCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
 	const copy_len = @min(name.len, user.name.len);
 
 	@memcpy(
-		mod.raw(.{ .ptr = name.ptr, .len = copy_len }),
+		mod.raw(.{.ptr = name.ptr, .len = copy_len}),
 		user.name[0..copy_len],
 	);
 
@@ -335,10 +337,10 @@ fn blockGetBlockCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	});
 	const block = main.blocks.getBlockById(id) catch {
-		rets[0] = .{ .u32 = std.math.maxInt(u32) };
+		rets[0] = .{.u32 = std.math.maxInt(u32)};
 		return null;
 	};
-	rets[0] = .{ .u32 = @backingInt(main.blocks.Block{.typ = block, .data = 0}) };
+	rets[0] = .{.u32 = @backingInt(main.blocks.Block{.typ = block, .data = 0})};
 	return null;
 }
 
@@ -360,7 +362,7 @@ fn componentDeinitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
 	_ = env;
 	_ = mod;
 	_ = rets;
-	
+
 	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
 		const msg = "component_deinit: invalid component id";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -374,7 +376,7 @@ fn componentDeinitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
 fn componentGetPosCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
 	_ = env;
 	_ = rets;
-	
+
 	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
 		const msg = "component_get_pos: invalid component id";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -390,7 +392,7 @@ fn componentGetPosCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
 fn componentGetSizeCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
 	_ = env;
 	_ = rets;
-	
+
 	const component = main.gui.getComponent(@fromBackingInt(args[0].u32)) orelse {
 		const msg = "component_get_size: invalid component id";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -430,10 +432,7 @@ fn registerWindowCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: 
 	const allocation = mod.readSlice(args[4].ptr, args[5].ptr) catch null orelse return invalidPointer("register_window");
 
 	const window = main.worldArena.create(main.gui.GuiWindow);
-	window.* = main.gui.GuiWindow{
-		.contentSize = .{0, 0},
-		.id = main.worldArena.dupe(u8, mod.raw(allocation))
-	};
+	window.* = main.gui.GuiWindow{.contentSize = .{0, 0}, .id = main.worldArena.dupe(u8, mod.raw(allocation))};
 
 	window.onOpenFn = .{.wasm = .{.exec = onOpenFn, .data = args[1].ptr, .mod = mod}};
 	window.onCloseFn = .{.wasm = .{.exec = onCloseFn, .data = args[3].ptr, .mod = mod}};
@@ -443,7 +442,7 @@ fn registerWindowCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: 
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	};
 
-	rets[0] = .{ .u32 = window.index };
+	rets[0] = .{.u32 = window.index};
 	return null;
 }
 
@@ -551,7 +550,7 @@ fn windowGetScaleCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: 
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_scale");
-	rets[0] = .{ .f32 = win.scale };
+	rets[0] = .{.f32 = win.scale};
 	return null;
 }
 
@@ -570,7 +569,7 @@ fn windowGetSpacingCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_set_spacing");
-	rets[0] = .{ .f32 = win.spacing };
+	rets[0] = .{.f32 = win.spacing};
 	return null;
 }
 
@@ -589,7 +588,7 @@ fn windowGetShowTitleBarCallback(env: ?*anyopaque, mod: *Mod, args: []const Val,
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_show_title_bar");
-	rets[0] = .{ .i32 = @intFromBool(win.showTitleBar) };
+	rets[0] = .{.i32 = @intFromBool(win.showTitleBar)};
 	return null;
 }
 
@@ -674,7 +673,7 @@ fn windowGetIdCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []V
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_id");
 	const capacity: usize = args[2].u32;
 
-	rets[0] = .{ .u32 = @intCast(win.id.len) };
+	rets[0] = .{.u32 = @intCast(win.id.len)};
 
 	if (capacity == 0) return null;
 
@@ -705,7 +704,7 @@ fn windowGetDataCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_id");
 
-	rets[0] = .{ .ptr = @intCast(win.data) };
+	rets[0] = .{.ptr = @intCast(win.data)};
 
 	return null;
 }
@@ -725,7 +724,7 @@ fn windowGetHasBackgroundCallback(env: ?*anyopaque, mod: *Mod, args: []const Val
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_has_background");
-	rets[0] = .{ .i32 = @intFromBool(win.hasBackground) };
+	rets[0] = .{.i32 = @intFromBool(win.hasBackground)};
 	return null;
 }
 
@@ -744,7 +743,7 @@ fn windowGetHideIfMouseGrabbedCallback(env: ?*anyopaque, mod: *Mod, args: []cons
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_hide_if_mouse_grabbed");
-	rets[0] = .{ .i32 = @intFromBool(win.hideIfMouseIsGrabbed) };
+	rets[0] = .{.i32 = @intFromBool(win.hideIfMouseIsGrabbed)};
 	return null;
 }
 
@@ -763,7 +762,7 @@ fn windowGetCloseIfMouseGrabbedCallback(env: ?*anyopaque, mod: *Mod, args: []con
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_close_if_mouse_grabbed");
-	rets[0] = .{ .i32 = @intFromBool(win.closeIfMouseIsGrabbed) };
+	rets[0] = .{.i32 = @intFromBool(win.closeIfMouseIsGrabbed)};
 	return null;
 }
 
@@ -782,7 +781,7 @@ fn windowGetCloseableCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, re
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_closeable");
-	rets[0] = .{ .i32 = @intFromBool(win.closeable) };
+	rets[0] = .{.i32 = @intFromBool(win.closeable)};
 	return null;
 }
 
@@ -801,7 +800,7 @@ fn windowGetIsHudCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: 
 	_ = mod;
 
 	const win = main.gui.getWindow(args[0].u32) orelse return invalidWindow("window_get_is_hud");
-	rets[0] = .{ .i32 = @intFromBool(win.isHud) };
+	rets[0] = .{.i32 = @intFromBool(win.isHud)};
 	return null;
 }
 
@@ -825,20 +824,20 @@ fn windowSetRelativePositionCallback(env: ?*anyopaque, mod: *Mod, args: []const 
 	const other_attachment = args[6].u32;
 
 	win.relativePosition[axis] = switch (tag) {
-		0 => .{ .ratio = ratio },
-		1 => .{ .attachedToFrame = .{
+		0 => .{.ratio = ratio},
+		1 => .{.attachedToFrame = .{
 			.selfAttachmentPoint = @fromBackingInt(@intCast(self_attachment)),
 			.otherAttachmentPoint = @fromBackingInt(@intCast(other_attachment)),
-		} },
-		2 => .{ .relativeToWindow = .{
+		}},
+		2 => .{.relativeToWindow = .{
 			.reference = main.gui.getWindow(reference) orelse return invalidWindow("window_set_relative_position"),
 			.ratio = ratio,
-		} },
-		3 => .{ .attachedToWindow = .{
+		}},
+		3 => .{.attachedToWindow = .{
 			.reference = main.gui.getWindow(reference) orelse return invalidWindow("window_set_relative_position"),
 			.selfAttachmentPoint = @fromBackingInt(@intCast(self_attachment)),
 			.otherAttachmentPoint = @fromBackingInt(@intCast(other_attachment)),
-		} },
+		}},
 		else => {
 			const msg = "window_set_relative_position: invalid position tag";
 			return c.wasmtime_trap_new(msg.ptr, msg.len);
@@ -928,11 +927,11 @@ fn labelInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val
 		else => {
 			const msg = "label_init: invalid alignment";
 			return c.wasmtime_trap_new(msg.ptr, msg.len);
-		}
+		},
 	};
 
 	const label = main.gui.GuiComponent.Label.init(pos, maxWidth, text, alignment);
-	rets[0] = .{ .u32 = @backingInt(label.index) };
+	rets[0] = .{.u32 = @backingInt(label.index)};
 	return null;
 }
 
@@ -986,16 +985,16 @@ fn buttonInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Va
 	const border = args[8].f32;
 
 	const button = main.gui.GuiComponent.Button.initText(pos, maxWidth, text, .{
-		.onAction = .{ .wasm = .{
+		.onAction = .{.wasm = .{
 			.inner = callback,
 			.data = data,
 			.mod = mod,
-		} },
+		}},
 		.disabled = disabled,
 		.hideBackground = hideBackground,
 		.border = border,
 	});
-	rets[0] = .{ .u32 = @backingInt(button.index) };
+	rets[0] = .{.u32 = @backingInt(button.index)};
 	return null;
 }
 
@@ -1016,9 +1015,50 @@ fn buttonInnerLabelCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets
 		const msg = "button_inner_label: invalid child component, must be a label";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	}
-	
-	rets[0] = .{ .u32 = @backingInt(component.button.child.index()) };
 
+	rets[0] = .{.u32 = @backingInt(component.button.child.index())};
+
+	return null;
+}
+
+fn checkboxInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: []Val) ?*c.wasm_trap_t {
+	_ = env;
+
+	const ptr = mod.check([2]f32, args[0].ptr) catch return invalidPointer("checkbox_init");
+
+	const pos_mem = mod.memory()[ptr.ptr .. ptr.ptr + ptr.len];
+	const pos: main.vec.Vec2f = .{
+		std.mem.bytesToValue(f32, pos_mem[0..4]),
+		std.mem.bytesToValue(f32, pos_mem[4..8]),
+	};
+
+	const width = args[1].f32;
+
+	const allocation = mod.readSlice(args[2].ptr, args[3].ptr) catch null orelse return invalidPointer("checkbox_init");
+
+	const text = mod.raw(allocation);
+
+	const initialValue = args[4].u32 != 0;
+
+	const callback = mod.getIndirectFunc(args[5].ptr) orelse {
+		const msg = "checkbox_init: invalid callback";
+		return c.wasmtime_trap_new(msg.ptr, msg.len);
+	};
+
+	const data = args[6].ptr;
+
+	const checkbox = main.gui.GuiComponent.CheckBox.initWasm(
+		pos,
+		width,
+		text,
+		initialValue,
+		.{.wasm = .{
+			.exec = callback,
+			.data = data,
+			.mod = mod,
+		}},
+	);
+	rets[0] = .{.u32 = @backingInt(checkbox.index)};
 	return null;
 }
 
@@ -1037,7 +1077,7 @@ fn verticalListInitCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets
 	const padding = args[2].f32;
 
 	const list = main.gui.GuiComponent.VerticalList.init(pos, maxHeight, padding);
-	rets[0] = .{ .u32 = @backingInt(list.index) };
+	rets[0] = .{.u32 = @backingInt(list.index)};
 	return null;
 }
 
@@ -1113,8 +1153,8 @@ fn verticalListGetCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets:
 		const msg = "vertical_list_set: invalid list index";
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	}
-	
-	rets[0] = .{ .u32 = @backingInt(component.verticalList.children.items[@intCast(index)]) };
+
+	rets[0] = .{.u32 = @backingInt(component.verticalList.children.items[@intCast(index)])};
 	return null;
 }
 
@@ -1139,7 +1179,7 @@ fn verticalListFinishCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, re
 		else => {
 			const msg = "vertical_list_finish: invalid alignment";
 			return c.wasmtime_trap_new(msg.ptr, msg.len);
-		}
+		},
 	};
 
 	component.verticalList.finish(alignment);

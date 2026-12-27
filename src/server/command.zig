@@ -64,7 +64,7 @@ pub fn init() void {
 			.name = main.globalAllocator.dupe(u8, decl),
 			.description = main.globalAllocator.dupe(u8, @field(commandList, decl).description),
 			.usage = main.globalAllocator.dupe(u8, @field(commandList, decl).usage),
-			.exec = .{ .code = initExecutionFn(decl) },
+			.exec = .{.code = initExecutionFn(decl)},
 			.permissionPath = main.globalAllocator.dupe(u8, "/command/" ++ decl),
 		}) catch unreachable;
 		std.log.debug("Registered command: '/{s}'", .{decl});
@@ -107,14 +107,14 @@ pub fn execute(msg: []const u8, source: Source) void {
 
 				const user_id: u32 = switch (source) {
 					.server => 0,
-					.user => |u| @intCast(u.playerIndex + 1)
+					.user => |u| @intCast(u.playerIndex + 1),
 				};
 
 				_ = cmd.exec.callWasm(&.{.{.u32 = user_id}, .{.ptr = allocation.ptr}, .{.ptr = allocation.len}}, &.{}) catch {
 					std.log.err("Failed to run command: {s}", .{command});
 					return;
 				};
-			}
+			},
 		}
 	} else {
 		source.sendMessage("#ff0000Unrecognized Command \"{s}\"", .{command});

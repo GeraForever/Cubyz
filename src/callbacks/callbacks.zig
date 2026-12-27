@@ -92,7 +92,7 @@ pub const SimpleCallback = union(enum) {
 		mod: *main.wasm.Mod,
 	},
 
-	pub const empty: SimpleCallback = .{ .code = .{} };
+	pub const empty: SimpleCallback = .{.code = .{}};
 
 	fn genericWrapper(callbackFunction: fn () void) *const fn (*anyopaque) void {
 		return &struct {
@@ -121,12 +121,10 @@ pub const SimpleCallback = union(enum) {
 
 	pub fn initWithInt(callbackFunction: fn (usize) void, data: usize) SimpleCallback {
 		@setRuntimeSafety(false);
-		return .{
-			.code = .{
-				.inner = @ptrCast(&callbackFunction),
-				.data = @ptrFromInt(data),
-			}
-		};
+		return .{.code = .{
+			.inner = @ptrCast(&callbackFunction),
+			.data = @ptrFromInt(data),
+		}};
 	}
 
 	pub fn run(self: SimpleCallback) void {
@@ -137,8 +135,8 @@ pub const SimpleCallback = union(enum) {
 				}
 			},
 			.wasm => |impl| {
-				_ = impl.mod.call(&impl.inner, &.{ .{.ptr = impl.data} }, &.{}) catch return;
-			}
+				_ = impl.mod.call(&impl.inner, &.{.{.ptr = impl.data}}, &.{}) catch return;
+			},
 		}
 	}
 };

@@ -48,25 +48,25 @@ pub const ComponentId = enum(u32) {
 var nextComponentId: u32 = 1;
 
 var components: std.AutoHashMap(
-    ComponentId,
-    GuiComponent,
+	ComponentId,
+	GuiComponent,
 ) = undefined;
 
 pub fn registerComponent(component: GuiComponent) ComponentId {
-    const id: ComponentId = @enumFromInt(nextComponentId);
-    nextComponentId += 1;
+	const id: ComponentId = @fromBackingInt(@intCast(nextComponentId));
+	nextComponentId += 1;
 
-    components.put(id, component) catch unreachable;
+	components.put(id, component) catch unreachable;
 
-    return id;
+	return id;
 }
 
 pub fn getComponent(id: ComponentId) ?GuiComponent {
-    return components.get(id);
+	return components.get(id);
 }
 
 pub fn unregisterComponent(id: ComponentId) void {
-    _ = components.remove(id);
+	_ = components.remove(id);
 }
 
 const gui_command_queue = struct { // MARK: gui_command_queue
@@ -227,7 +227,7 @@ pub fn deinitWasmWindowList() void {
 	var iter = components.iterator();
 
 	while (iter.next()) |entry| {
-		if (@intFromEnum(entry.key_ptr.*) >= lastComponentId) {
+		if (@backingInt(entry.key_ptr.*) >= lastComponentId) {
 			idsToRemove.append(main.globalAllocator, entry.key_ptr.*);
 		}
 	}
