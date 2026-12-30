@@ -486,7 +486,11 @@ pub fn cut(self: *TextInput, mods: main.window.Key.Modifiers) void {
 }
 
 pub fn newline(self: *TextInput, mods: main.window.Key.Modifiers) void {
-	if (!mods.shift and self.options.onNewline.inner != null and !self.options.disabled) {
+	const has_newline_cb = switch (self.options.onNewline) {
+		.code => |cb| cb.inner != null,
+		.wasm => true,
+	};
+	if (!mods.shift and has_newline_cb and !self.options.disabled) {
 		self.options.onNewline.run();
 		return;
 	}

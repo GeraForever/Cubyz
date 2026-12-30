@@ -354,7 +354,7 @@ fn worldSetBlockCallback(env: ?*anyopaque, mod: *Mod, args: []const Val, rets: [
 		return c.wasmtime_trap_new(msg.ptr, msg.len);
 	};
 	const block: main.blocks.Block = @fromBackingInt(args[3].u32);
-	_ = world.updateBlock(args[0].i32, args[1].i32, args[2].i32, block);
+	_ = world.updateBlock(args[0].i32, args[1].i32, args[2].i32, block, .{});
 	return null;
 }
 
