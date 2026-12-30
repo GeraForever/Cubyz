@@ -601,7 +601,7 @@ pub fn loadWorldAssets(assetFolder: []const u8, blockPalette: *Palette, itemPale
 		// First models from the palette to enforce ID values.
 		for (entityModelPalette.palette.items) |entityModelId| {
 			std.log.debug("Registering entity model {s}", .{entityModelId});
-			_ = main.entityModel.register(assetFolder, entityModelId, worldAssets.entityModelDescriptions.get(entityModelId) orelse .null);
+			_ = main.entity_model.register(assetFolder, entityModelId, worldAssets.entityModelDescriptions.get(entityModelId) orelse .null);
 		}
 		// Then all the models that were missing in palette but are present in the game.
 		var entModelIterator = worldAssets.entityModelDescriptions.iterator();
@@ -609,10 +609,10 @@ pub fn loadWorldAssets(assetFolder: []const u8, blockPalette: *Palette, itemPale
 			const entityModelId = entry.key_ptr.*;
 			const zon = entry.value_ptr.*;
 
-			if (main.entityModel.getById(entityModelId) != null) continue;
+			if (main.entity_model.getById(entityModelId) != null) continue;
 
 			std.log.debug("Registering entity model {s}", .{entry.key_ptr.*});
-			_ = main.entityModel.register(assetFolder, entityModelId, zon);
+			_ = main.entity_model.register(assetFolder, entityModelId, zon);
 			entityModelPalette.add(entityModelId);
 		}
 	}
@@ -712,17 +712,12 @@ pub fn loadWorldAssets(assetFolder: []const u8, blockPalette: *Palette, itemPale
 		proceduralItemPalette.add(id);
 	}
 
-	// block drops:
-	blocks.finishBlocks(worldAssets.blocks);
-
 	iterator = worldAssets.recipes.iterator();
 	while (iterator.next()) |entry| {
 		registerRecipesFromZon(entry.value_ptr.*);
 	}
 
-	try sbb.registerBlueprints(&worldAssets.blueprints);
-	try sbb.registerSBB(&worldAssets.structureBuildingBlocks);
-	try main.server.terrain.structures.registerStructureTables(&worldAssets.structureTables);
+	registerStructures(&worldAssets);
 	main.audio.music_tracks.registerTracks(&worldAssets.musicTracks);
 
 	iterator = worldAssets.particles.iterator();
@@ -793,6 +788,8 @@ pub fn loadWorldAssets(assetFolder: []const u8, blockPalette: *Palette, itemPale
 		}
 	}
 
+	blocks.finishBlocks(worldAssets.blocks);
+
 	worldAssets.log(.world);
 }
 
@@ -814,7 +811,7 @@ pub fn unloadAssets() void { // MARK: unloadAssets()
 	main.particles.particle_manager.reset();
 	main.rotation.reset();
 	main.Tag.resetTags();
-	main.entityModel.reset();
+	main.entity_model.reset();
 
 	// Remove paths from asset hot reloading:
 	var dir = main.files.cwd().openIterableDir("assets") catch |err| {
@@ -858,4 +855,11 @@ pub fn readAsset(allocator: NeverFailingAllocator, subPath: []const u8, id: []co
 
 pub fn worldPresets() *const Assets.ZonHashMap {
 	return &common.worldPresets;
+}
+
+fn registerStructures(assets: *Assets) void {
+	blueprint.registerVoidBlock(blocks.parseBlock("cubyz:void"));
+	sbb.registerBlueprints(&assets.blueprints);
+	sbb.registerSBB(&assets.structureBuildingBlocks);
+	main.server.terrain.structures.registerStructureTables(&assets.structureTables);
 }

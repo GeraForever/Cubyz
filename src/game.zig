@@ -184,13 +184,13 @@ pub const player = struct { // MARK: player
 		}
 	}
 
-	pub fn placeBlock(mods: main.Window.Key.Modifiers) void {
-		if (main.renderer.mesh_selection.selectedBlockPos) |blockPos| blk: {
-			const mesh = main.renderer.mesh_storage.getMesh(.initFromWorldPos(blockPos, 1)) orelse break :blk;
-			const block = mesh.chunk.getBlock(blockPos[0] - mesh.pos.wx, blockPos[1] - mesh.pos.wy, blockPos[2] - mesh.pos.wz);
+	pub fn placeBlock(mods: main.window.Key.Modifiers) void {
+		if (main.renderer.mesh_selection.getSelection(inventory.getItem(selectedSlot), .client)) |selection| blk: {
+			const mesh = main.renderer.mesh_storage.getMesh(.initFromWorldPos(selection.blockPos, 1)) orelse break :blk;
+			const block = mesh.chunk.getBlock(selection.blockPos[0] - mesh.pos.wx, selection.blockPos[1] - mesh.pos.wy, selection.blockPos[2] - mesh.pos.wz);
 			const onInteract = block.onInteract();
 			if (!mods.shift) {
-				if (onInteract.run(.{.blockPos = blockPos, .block = block, .chunk = mesh.chunk}) == .handled) return;
+				if (onInteract.run(.{.blockPos = selection.blockPos, .block = block, .chunk = mesh.chunk}) == .handled) return;
 			}
 		}
 
@@ -208,7 +208,7 @@ pub const player = struct { // MARK: player
 		player.jumpCoyote = 0;
 	}
 
-	pub fn dropFromHand(mods: main.Window.Key.Modifiers) void {
+	pub fn dropFromHand(mods: main.window.Key.Modifiers) void {
 		if (mods.shift) {
 			inventory.dropStack(selectedSlot);
 		} else {
@@ -221,8 +221,8 @@ pub const player = struct { // MARK: player
 	}
 
 	pub fn acquireSelectedBlock() void {
-		if (main.renderer.mesh_selection.selectedBlockPos) |selectedPos| {
-			const block = main.renderer.mesh_storage.getBlockFromRenderThread(selectedPos[0], selectedPos[1], selectedPos[2]) orelse return;
+		if (main.renderer.mesh_selection.getSelection(inventory.getItem(selectedSlot), .client)) |selection| {
+			const block = main.renderer.mesh_storage.getBlockFromRenderThread(selection.blockPos[0], selection.blockPos[1], selection.blockPos[2]) orelse return;
 
 			const item: items.Item = for (0..items.itemListSize) |idx| {
 				const baseItem: main.items.BaseItemIndex = @fromBackingInt(@intCast(idx));
@@ -322,9 +322,7 @@ pub const World = struct { // MARK: World
 			main.server.stop(.stopAndWait);
 		}
 
-		if (main.settings.launch_config.vulkanTestingMode) {
-			graphics.vulkan.waitForDeviceToFinish();
-		}
+		graphics.vulkan.waitForDeviceToFinish();
 
 		self.conn.deinit();
 
@@ -398,11 +396,11 @@ pub const World = struct { // MARK: World
 		self.playerBiome = .init(main.server.terrain.biomes.getPlaceholderBiome());
 		main.audio.setMusic(self.playerBiome.raw.preferredMusic);
 
-		main.Window.setMouseGrabbed(true);
+		main.window.setMouseGrabbed(true);
 		main.blocks.meshes.generateTextureArray();
 		main.particles.particle_manager.generateTextureArray();
 		main.models.uploadModels();
-		main.entityModel.loadModelsAndTexture();
+		main.entity_model.loadModelsAndTexture();
 
 		try player.loadFrom(zon.getChild("player"));
 		main.network.protocols.handshake.signalLoadedAssets();
@@ -570,31 +568,31 @@ pub var projectionMatrix: Mat4f = Mat4f.identity();
 var nextBlockPlaceTime: ?std.Io.Timestamp = null;
 var nextBlockBreakTime: ?std.Io.Timestamp = null;
 
-pub fn pressPlace(mods: main.Window.Key.Modifiers) void {
+pub fn pressPlace(mods: main.window.Key.Modifiers) void {
 	const time = main.timestamp();
 	nextBlockPlaceTime = time.addDuration(main.settings.updateRepeatDelay);
 	player.placeBlock(mods);
 }
 
-pub fn releasePlace(_: main.Window.Key.Modifiers) void {
+pub fn releasePlace(_: main.window.Key.Modifiers) void {
 	nextBlockPlaceTime = null;
 }
 
-pub fn pressBreak(_: main.Window.Key.Modifiers) void {
+pub fn pressBreak(_: main.window.Key.Modifiers) void {
 	const time = main.timestamp();
 	nextBlockBreakTime = time.addDuration(main.settings.updateRepeatDelay);
 	player.breakBlock(0);
 }
 
-pub fn releaseBreak(_: main.Window.Key.Modifiers) void {
+pub fn releaseBreak(_: main.window.Key.Modifiers) void {
 	nextBlockBreakTime = null;
 }
 
-pub fn pressAcquireSelectedBlock(_: main.Window.Key.Modifiers) void {
+pub fn pressAcquireSelectedBlock(_: main.window.Key.Modifiers) void {
 	player.acquireSelectedBlock();
 }
 
-pub fn flyToggle(_: main.Window.Key.Modifiers) void {
+pub fn flyToggle(_: main.window.Key.Modifiers) void {
 	if (player.getGamemode() != .creative) return;
 
 	const newIsFlying = !player.isActuallyFlying();
@@ -603,7 +601,7 @@ pub fn flyToggle(_: main.Window.Key.Modifiers) void {
 	player.isGhost.store(false, .monotonic);
 }
 
-pub fn ghostToggle(_: main.Window.Key.Modifiers) void {
+pub fn ghostToggle(_: main.window.Key.Modifiers) void {
 	if (player.getGamemode() != .creative) return;
 
 	const newIsGhost = !player.isGhost.load(.monotonic);
@@ -612,7 +610,7 @@ pub fn ghostToggle(_: main.Window.Key.Modifiers) void {
 	player.isFlying.store(newIsGhost, .monotonic);
 }
 
-pub fn hyperSpeedToggle(_: main.Window.Key.Modifiers) void {
+pub fn hyperSpeedToggle(_: main.window.Key.Modifiers) void {
 	if (player.getGamemode() != .creative) return;
 
 	player.hyperSpeed.store(!player.hyperSpeed.load(.monotonic), .monotonic);
@@ -660,7 +658,7 @@ pub fn update(deltaTime: f64) void { // MARK: update()
 
 	player.inputSpeed = 0;
 
-	if (main.Window.grabbed) {
+	if (main.window.grabbed) {
 		const walkingSpeed: f64 = if (player.crouching) 2.5 else 4.5;
 		var movementSpeed: f64 = walkingSpeed*@min(1, vec.length(Vec2f{
 			@max(keyboard.key("forward").value, keyboard.key("backward").value),
@@ -759,7 +757,7 @@ pub fn update(deltaTime: f64) void { // MARK: update()
 			acc += movementDir*@as(Vec3d, @splat(movementSpeed*fricMul));
 		}
 
-		const newSlot: i32 = @as(i32, @intCast(player.selectedSlot)) -% main.Window.scrollOffsetInteger;
+		const newSlot: i32 = @as(i32, @intCast(player.selectedSlot)) -% main.window.scrollOffsetInteger;
 		player.selectedSlot = @intCast(@mod(newSlot, 12));
 
 		const newPos = Vec2f{
@@ -771,7 +769,7 @@ pub fn update(deltaTime: f64) void { // MARK: update()
 		player.inputSpeed = movementSpeed*speedMultiplier;
 	}
 
-	player.crouching = main.Window.grabbed and keyboard.key("crouch").pressed and !player.isFlying.load(.monotonic);
+	player.crouching = main.window.grabbed and keyboard.key("crouch").pressed and !player.isFlying.load(.monotonic);
 
 	if (physics.collision.collides(.client, .x, 0, player.super.pos + player.standingBoundingBoxExtent - player.crouchingBoundingBoxExtent, .{
 		.min = -player.standingBoundingBoxExtent,

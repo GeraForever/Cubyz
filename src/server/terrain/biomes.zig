@@ -9,6 +9,7 @@ const NeverFailingAllocator = main.heap.NeverFailingAllocator;
 const vec = main.vec;
 const Vec3f = main.vec.Vec3f;
 const Vec3d = main.vec.Vec3d;
+const Vec2i = main.vec.Vec2i;
 
 const Tag = main.Tag;
 const Mood = main.audio.music_tracks.MusicTrack.Mood;
@@ -264,6 +265,8 @@ pub const Biome = struct { // MARK: Biome
 	chance: f32,
 	tags: []const Tag,
 	liquidBlock: main.blocks.Block,
+	surfaceThickness: Vec2i,
+	surfaceLimits: Vec2i,
 
 	pub fn init(self: *Biome, id: []const u8, paletteId: u32, zon: ZonElement) void {
 		const minRadius = zon.get(f32, "radius") orelse zon.get(f32, "minRadius") orelse 256;
@@ -308,6 +311,8 @@ pub const Biome = struct { // MARK: Biome
 			.maxSubBiomeCount = zon.get(f32, "maxSubBiomeCount") orelse std.math.floatMax(f32),
 			.tags = Tag.loadTagsFromZon(main.worldArena, zon.getChild("tags")),
 			.liquidBlock = blocks.parseBlock(zon.get([]const u8, "liquidBlock") orelse "cubyz:water"),
+			.surfaceThickness = zon.getChild("surfaceThickness").getArray([2]u31, .{32, 128}),
+			.surfaceLimits = zon.getChild("surfaceLimits").getArray([2]i32, .{std.math.maxInt(i32), std.math.minInt(i32)}),
 		};
 		for (self.tags) |tag| {
 			if (std.mem.endsWith(u8, tag.getName(), "_layer")) break;
@@ -317,8 +322,8 @@ pub const Biome = struct { // MARK: Biome
 		if (minRadius > maxRadius) {
 			std.log.err("Biome {s} has invalid radius range ({d}, {d})", .{self.id, minRadius, maxRadius});
 		}
-		if (minRadius < terrain.SurfaceMap.MapFragment.biomeSize/2) {
-			std.log.err("Biome {s} has radius {d}, smaller than grid resolution. It should be at least {d}", .{self.id, minRadius, terrain.SurfaceMap.MapFragment.biomeSize/2});
+		if (minRadius < terrain.surface_map.MapFragment.biomeSize/2) {
+			std.log.err("Biome {s} has radius {d}, smaller than grid resolution. It should be at least {d}", .{self.id, minRadius, terrain.surface_map.MapFragment.biomeSize/2});
 		}
 		if (self.minHeight > self.maxHeight) {
 			std.log.err("Biome {s} has invalid height range ({}, {})", .{self.id, self.minHeight, self.maxHeight});
@@ -329,7 +334,7 @@ pub const Biome = struct { // MARK: Biome
 			result.value_ptr.append(main.globalAllocator, .{
 				.biomeId = self.id,
 				.chance = parent.get(f32, "chance") orelse 1,
-				.parentEdgeDistance = parent.get(f32, "parentEdgeDistance") orelse terrain.SurfaceMap.MapFragment.biomeSize,
+				.parentEdgeDistance = parent.get(f32, "parentEdgeDistance") orelse terrain.surface_map.MapFragment.biomeSize,
 			});
 		}
 
@@ -529,8 +534,8 @@ pub const TreeNode = union(enum) { // MARK: TreeNode
 		chanceUpper /= totalChance;
 
 		self.* = .{.branch = .{
-			.lowerBorder = terrain.noise.ValueNoise.percentile(chanceLower),
-			.upperBorder = terrain.noise.ValueNoise.percentile(chanceLower + chanceMiddle),
+			.lowerBorder = terrain.noise.value_noise.percentile(chanceLower),
+			.upperBorder = terrain.noise.value_noise.percentile(chanceLower + chanceMiddle),
 			.children = undefined,
 		}};
 
@@ -575,7 +580,7 @@ pub const TreeNode = union(enum) { // MARK: TreeNode
 			},
 			.branch => |branch| {
 				const wavelength = main.server.world.?.chunkManager.terrainGenerationProfile.climateWavelengths[depth];
-				const value = terrain.noise.ValueNoise.samplePoint2D(@as(f32, @floatFromInt(x))/wavelength, @as(f32, @floatFromInt(y))/wavelength, main.random.nextInt(u32, seed));
+				const value = terrain.noise.value_noise.samplePoint2D(@as(f32, @floatFromInt(x))/wavelength, @as(f32, @floatFromInt(y))/wavelength, main.random.nextInt(u32, seed));
 				var index: u2 = 0;
 				if (value >= branch.lowerBorder) {
 					if (value >= branch.upperBorder) {

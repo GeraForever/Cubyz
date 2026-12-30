@@ -102,8 +102,8 @@ pub fn toComponent(self: *TextInput) GuiComponent {
 pub fn updateHovered(self: *TextInput, mousePosition: Vec2f) main.callbacks.Result {
 	if (self.textSize[1] > self.maxHeight - 2*border) {
 		const diff = self.textSize[1] - (self.maxHeight - 2*border);
-		self.scrollBar.scroll(-main.Window.scrollOffset*32/diff);
-		main.Window.scrollOffset = 0;
+		self.scrollBar.scroll(-main.window.scrollOffset*32/diff);
+		main.window.scrollOffset = 0;
 		self.scrollBar.pos = Vec2f{self.size[0] - border - scrollBarWidth, border};
 		if (GuiComponent.contains(self.scrollBar.pos, self.scrollBar.size, mousePosition - self.pos)) {
 			if (self.scrollBar.updateHovered(mousePosition - self.pos) == .handled) return .handled;
@@ -180,7 +180,7 @@ fn characterType(char: u8) enum { literal, symbol, whitespace } {
 	return .symbol;
 }
 
-fn moveCursorLeft(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+fn moveCursorLeft(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (mods.control) {
 		const text = self.currentString.items;
 		if (self.cursor.? == 0) return;
@@ -205,7 +205,7 @@ fn moveCursorLeft(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn left(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn left(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor) |*cursor| {
 		if (mods.shift) {
 			if (self.selectionStart == null) {
@@ -227,7 +227,7 @@ pub fn left(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-fn moveCursorRight(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+fn moveCursorRight(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor.? < self.currentString.items.len) {
 		if (mods.control) {
 			const text = self.currentString.items;
@@ -248,7 +248,7 @@ fn moveCursorRight(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn right(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn right(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor) |*cursor| {
 		if (mods.shift) {
 			if (self.selectionStart == null) {
@@ -279,7 +279,7 @@ fn moveCursorVertically(self: *TextInput, relativeLines: f32) enum { changed, sa
 	return .same;
 }
 
-pub fn down(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn down(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor) |*cursor| {
 		if (mods.shift) {
 			if (self.selectionStart == null) {
@@ -303,7 +303,7 @@ pub fn down(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn up(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn up(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor) |*cursor| {
 		if (mods.shift) {
 			if (self.selectionStart == null) {
@@ -327,7 +327,7 @@ pub fn up(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-fn moveCursorToStart(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+fn moveCursorToStart(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (mods.control) {
 		self.cursor.? = 0;
 	} else {
@@ -335,7 +335,7 @@ fn moveCursorToStart(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn gotoStart(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn gotoStart(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor) |*cursor| {
 		if (mods.shift) {
 			if (self.selectionStart == null) {
@@ -357,7 +357,7 @@ pub fn gotoStart(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-fn moveCursorToEnd(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+fn moveCursorToEnd(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (mods.control) {
 		self.cursor.? = @intCast(self.currentString.items.len);
 	} else {
@@ -365,7 +365,7 @@ fn moveCursorToEnd(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn gotoEnd(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn gotoEnd(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor) |*cursor| {
 		if (mods.shift) {
 			if (self.selectionStart == null) {
@@ -400,7 +400,7 @@ fn deleteSelection(self: *TextInput) void {
 	}
 }
 
-pub fn deleteLeft(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn deleteLeft(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor == null or self.options.disabled) return;
 	if (self.selectionStart == null) {
 		self.selectionStart = self.cursor;
@@ -411,7 +411,7 @@ pub fn deleteLeft(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	self.ensureCursorVisibility();
 }
 
-pub fn deleteRight(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn deleteRight(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.cursor == null or self.options.disabled) return;
 	if (self.selectionStart == null) {
 		self.selectionStart = self.cursor;
@@ -443,7 +443,7 @@ pub fn setString(self: *TextInput, utf8EncodedString: []const u8) void {
 	self.ensureCursorVisibility();
 }
 
-pub fn selectAll(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn selectAll(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (mods.control) {
 		self.selectionStart = 0;
 		self.cursor = @intCast(self.currentString.items.len);
@@ -451,23 +451,23 @@ pub fn selectAll(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn copy(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn copy(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (mods.control) {
 		if (self.cursor) |cursor| {
 			if (self.selectionStart) |selectionStart| {
 				const start = @min(cursor, selectionStart);
 				const end = @max(cursor, selectionStart);
-				main.Window.setClipboardString(self.currentString.items[start..end]);
+				main.window.setClipboardString(self.currentString.items[start..end]);
 			}
 		}
 		self.ensureCursorVisibility();
 	}
 }
 
-pub fn paste(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn paste(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (self.options.disabled) return;
 	if (mods.control) {
-		const string = main.Window.getClipboardString();
+		const string = main.window.getClipboardString();
 		self.deleteSelection();
 		self.currentString.insertSlice(self.cursor.?, string);
 		self.cursor.? += @intCast(string.len);
@@ -476,7 +476,7 @@ pub fn paste(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn cut(self: *TextInput, mods: main.Window.Key.Modifiers) void {
+pub fn cut(self: *TextInput, mods: main.window.Key.Modifiers) void {
 	if (mods.control and !self.options.disabled) {
 		self.copy(mods);
 		self.deleteSelection();
@@ -485,8 +485,8 @@ pub fn cut(self: *TextInput, mods: main.Window.Key.Modifiers) void {
 	}
 }
 
-pub fn newline(self: *TextInput, mods: main.Window.Key.Modifiers) void {
-	if (!mods.shift and !self.options.disabled) {
+pub fn newline(self: *TextInput, mods: main.window.Key.Modifiers) void {
+	if (!mods.shift and self.options.onNewline.inner != null and !self.options.disabled) {
 		self.options.onNewline.run();
 		return;
 	}
@@ -520,17 +520,12 @@ fn getRenderCursorPos(self: *const TextInput, pos: u32) u32 {
 }
 
 pub fn render(self: *TextInput, currentFrame: *graphics.vulkan.Frame, mousePosition: Vec2f) void {
-	if (main.settings.launch_config.vulkanTestingMode) {
-		currentFrame.guiCommands.bindPipeline(currentFrame, Button.pipeline, graphics.draw.getScissor());
-		currentFrame.guiCommands.bindDescriptors(Button.pipeline, &.{
-			.{.image = .{.binding = 0, .image = texture.vulkanImage}},
-		});
-		draw.customShadedRect(currentFrame, @as(Button.ButtonUniforms, undefined), Button.pipeline, self.pos, self.size);
-	} else {
-		Button.pipeline.bind(draw.getScissor());
-		texture.bindTo(0);
-		draw.customShadedRectOpenGl(Button.buttonUniforms, self.pos, self.size);
-	}
+	currentFrame.guiCommands.bindPipeline(currentFrame, Button.pipeline, graphics.draw.getScissor());
+	currentFrame.guiCommands.bindDescriptors(Button.pipeline, &.{
+		.{.image = .{.binding = 0, .image = texture.vulkanImage}},
+	});
+	draw.customShadedRect(currentFrame, @as(Button.ButtonUniforms, undefined), Button.pipeline, self.pos, self.size);
+
 	const oldTranslation = draw.setTranslation(self.pos);
 	defer draw.restoreTranslation(oldTranslation);
 	const oldClip = draw.setClip(self.size);

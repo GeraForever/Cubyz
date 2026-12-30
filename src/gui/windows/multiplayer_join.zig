@@ -51,10 +51,6 @@ fn join() void {
 		_thread.join();
 		thread = null;
 	}
-	if (ipAddress.len != 0) {
-		main.globalAllocator.free(ipAddress);
-		ipAddress = "";
-	}
 	if (connection) |_connection| {
 		std.log.info("Connecting to server: {s}", .{ipAddressEntry.currentString.items});
 		gui.windowlist.connecting.start(ipAddressEntry.currentString.items, _connection);
@@ -70,7 +66,7 @@ pub fn restoreConnection(manager: *ConnectionManager) void {
 }
 
 fn copyIp() void {
-	main.Window.setClipboardString(ipAddress);
+	main.window.setClipboardString(ipAddress);
 }
 
 pub fn onOpen() void {

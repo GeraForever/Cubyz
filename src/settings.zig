@@ -3,7 +3,7 @@ const builtin = @import("builtin");
 
 const main = @import("main");
 const ZonElement = main.ZonElement;
-const Window = @import("graphics/Window.zig");
+const window = main.window;
 
 pub const version = @import("utils/version.zig");
 
@@ -18,7 +18,7 @@ pub var lastVersionString: []const u8 = "";
 
 pub var simulationDistance: u16 = 4;
 
-pub var anisotropicFiltering: u8 = 4.0;
+pub var anisotropicFiltering: u8 = 1;
 
 pub var fpsCap: ?u32 = null;
 
@@ -122,7 +122,7 @@ pub fn init() void {
 		key.mouseButton = keyZon.get(c_int, "mouseButton") orelse key.mouseButton;
 		key.scancode = keyZon.get(c_int, "scancode") orelse key.scancode;
 		if (key.isToggling != .never) {
-			key.isToggling = std.meta.stringToEnum(Window.Key.IsToggling, keyZon.get([]const u8, "isToggling") orelse "") orelse key.isToggling;
+			key.isToggling = std.meta.stringToEnum(window.Key.IsToggling, keyZon.get([]const u8, "isToggling") orelse "") orelse key.isToggling;
 		}
 	}
 }
@@ -216,9 +216,6 @@ pub const launch_config = struct {
 	pub var preferredAuthenticationAlgorithm: main.network.authentication.KeyTypeEnum = .ed25519;
 	pub var threadPoolThreads: ?u64 = null;
 
-	pub var vulkanTestingMode: bool = false;
-	var legacyOpenGLMode: bool = false;
-
 	pub fn init() void {
 		const zon: ZonElement = main.files.cwd().readToZon(main.stackAllocator, "launchConfig.zon") catch |err| blk: {
 			std.log.err("Could not read launchConfig.zon: {s}", .{@errorName(err)});
@@ -231,8 +228,6 @@ pub const launch_config = struct {
 		autoEnterWorld = main.globalArena.dupe(u8, zon.get([]const u8, "autoEnterWorld") orelse autoEnterWorld);
 		preferredAuthenticationAlgorithm = zon.get(main.network.authentication.KeyTypeEnum, "preferredAuthenticationAlgorithm") orelse preferredAuthenticationAlgorithm;
 		threadPoolThreads = zon.get(u64, "threadPoolThreads");
-		legacyOpenGLMode = zon.get(bool, "legacyOpenGLMode") orelse false;
-		vulkanTestingMode = !legacyOpenGLMode;
 	}
 };
 

@@ -257,7 +257,7 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 	};
 
 	const LightMapLoadTask = struct { // MARK: LightMapLoadTask
-		pos: terrain.SurfaceMap.MapFragmentPosition,
+		pos: terrain.surface_map.MapFragmentPosition,
 		source: ?main.server.PlayerIndex,
 
 		const vtable = utils.ThreadPool.VTable{
@@ -268,7 +268,7 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 			.taskType = .misc,
 		};
 
-		pub fn schedule(pos: terrain.SurfaceMap.MapFragmentPosition, source: ?*User) void {
+		pub fn schedule(pos: terrain.surface_map.MapFragmentPosition, source: ?*User) void {
 			const task = main.globalAllocator.create(LightMapLoadTask);
 			task.* = LightMapLoadTask{
 				.pos = pos,
@@ -284,7 +284,7 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 		pub fn getPriority(self: *LightMapLoadTask) f32 {
 			if (self.source) |playerIndex| {
 				const user = server.getUserByIndex(playerIndex) orelse return 0;
-				return self.pos.getPriority(user.player().pos, terrain.LightMap.LightMapFragment.mapSize) + 100;
+				return self.pos.getPriority(user.player().pos, terrain.light_map.LightMapFragment.mapSize) + 100;
 			} else {
 				return std.math.floatMax(f32);
 			}
@@ -297,7 +297,7 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 
 		pub fn run(self: *LightMapLoadTask) void {
 			defer self.clean();
-			const map = terrain.LightMap.getOrGenerateFragment(self.pos.wx, self.pos.wy, self.pos.voxelSize);
+			const map = terrain.light_map.getOrGenerateFragment(self.pos.wx, self.pos.wy, self.pos.voxelSize);
 			if (self.source) |source| {
 				const user = server.getUserByIndex(source) orelse return;
 				if (user.connected.load(.monotonic)) main.network.protocols.light_map_transmission.sendLightMap(user.conn, map);
@@ -337,7 +337,7 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 		storage.deinit();
 	}
 
-	pub fn queueLightMap(self: ChunkManager, pos: terrain.SurfaceMap.MapFragmentPosition, source: ?*User) void {
+	pub fn queueLightMap(self: ChunkManager, pos: terrain.surface_map.MapFragmentPosition, source: ?*User) void {
 		_ = self;
 		LightMapLoadTask.schedule(pos, source);
 	}
@@ -393,9 +393,9 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 			return ch;
 		}
 		ch.generated = true;
-		const caveMap = terrain.CaveMap.CaveMapView.init(main.stackAllocator, ch.super.pos, ch.super.width, 32);
+		const caveMap = terrain.cave_map.CaveMapView.init(main.stackAllocator, ch.super.pos, ch.super.width, 32);
 		defer caveMap.deinit(main.stackAllocator);
-		const biomeMap = terrain.CaveBiomeMap.CaveBiomeMapView.init(main.stackAllocator, ch.super.pos, ch.super.width, 32);
+		const biomeMap = terrain.cave_biome_map.CaveBiomeMapView.init(main.stackAllocator, ch.super.pos, ch.super.width, 32);
 		defer biomeMap.deinit();
 		for (server.world.?.chunkManager.terrainGenerationProfile.generators) |generator| {
 			generator.generate(server.world.?.settings.seed ^ generator.generatorSeed, ch, caveMap, biomeMap);
@@ -428,6 +428,7 @@ pub const ChunkManager = struct { // MARK: ChunkManager
 };
 
 pub const worldDataVersion: u32 = 5;
+pub const defaultTickSpeed: u32 = 12;
 
 pub const ServerWorld = struct { // MARK: ServerWorld
 	itemDropManager: ItemDropManager = undefined,
@@ -446,7 +447,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 	lastItemDropSaveTime: std.Io.Timestamp,
 	doGameTimeCycle: bool = true,
 
-	tickSpeed: std.atomic.Value(u32) = .init(12),
+	tickSpeed: std.atomic.Value(u32) = .init(defaultTickSpeed),
 
 	settings: Settings = undefined,
 
@@ -554,7 +555,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		errdefer self.chunkManager.deinit();
 
 		try permission.loadGroups(try dir.openIterableDir("permission"), self.path);
-		std.debug.assert(main.entityModel.getById("cubyz:missing") != null);
+		std.debug.assert(main.entity_model.getById("cubyz:missing") != null);
 
 		return self;
 	}
@@ -674,7 +675,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		self.spawn = worldData.get(Vec3i, "spawn") orelse .{0, 0, 0};
 		self.biomeChecksum = worldData.get(i64, "biomeChecksum") orelse 0;
 		self.name = main.globalAllocator.dupe(u8, worldData.get([]const u8, "name") orelse self.path);
-		self.tickSpeed = .init(worldData.get(u32, "tickSpeed") orelse 12);
+		self.tickSpeed = .init(worldData.get(u32, "tickSpeed") orelse defaultTickSpeed);
 	}
 
 	pub fn saveWorldConfig(self: *ServerWorld) !void {
@@ -772,7 +773,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		defer main.stackAllocator.free(mapsPath);
 		const hasSurfaceMaps = main.files.cubyzDir().hasDir(mapsPath);
 		if (hasSurfaceMaps) {
-			try terrain.SurfaceMap.regenerateLOD(self.path);
+			try terrain.surface_map.regenerateLOD(self.path);
 		}
 		std.log.info("Regenerating chunk LODs...", .{});
 		// Delete old LODs:
@@ -859,7 +860,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 			foundPosition: {
 				// Explore chunks in a spiral from the center:
 				const radius = 65536;
-				const mapSize = terrain.ClimateMap.ClimateMapFragment.mapSize;
+				const mapSize = terrain.climate_map.ClimateMapFragment.mapSize;
 				const spiralLen = 2*radius/mapSize*2*radius/mapSize;
 				var wx: i32 = 0;
 				var wy: i32 = 0;
@@ -867,11 +868,11 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 				var dir: main.chunk.Neighbor = .dirNegX;
 				var stepsRemaining: usize = 1;
 				for (0..spiralLen) |_| {
-					const map = main.server.terrain.ClimateMap.getOrGenerateFragment(wx, wy);
+					const map = main.server.terrain.climate_map.getOrGenerateFragment(wx, wy);
 					for (0..map.map.len) |_| {
 						const x = main.random.nextIntBounded(u31, &seed, map.map.len);
 						const y = main.random.nextIntBounded(u31, &seed, map.map.len);
-						const biomeSize = main.server.terrain.SurfaceMap.MapFragment.biomeSize;
+						const biomeSize = main.server.terrain.surface_map.MapFragment.biomeSize;
 						std.log.info("Trying roughly ({}, {})", .{wx + x*biomeSize, wy + y*biomeSize});
 						const sample = map.map[x][y];
 						if (sample.biome.isValidPlayerSpawn) {
@@ -905,7 +906,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 					}
 				}
 				std.log.err("Found no valid spawn location", .{});
-				const map = terrain.SurfaceMap.getOrGenerateFragment(self.spawn[0], self.spawn[1], 1);
+				const map = terrain.surface_map.getOrGenerateFragment(self.spawn[0], self.spawn[1], 1);
 				self.spawn[2] = map.getHeight(self.spawn[0], self.spawn[1]) + 1;
 			}
 		}
@@ -1058,7 +1059,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		try files.cubyzDir().write(itemsPath, itemDropData.data.items);
 	}
 
-	fn getOrGenerateBlock(wx: i32, wy: i32, wz: i32) Block {
+	pub fn getOrGenerateBlock(wx: i32, wy: i32, wz: i32) Block {
 		const pos = chunk.ChunkPosition.initFromWorldPos(.{wx, wy, wz}, 1);
 		const ch = ChunkManager.getOrGenerateChunkAndIncreaseRefCount(pos);
 		defer ch.decreaseRefCount();
@@ -1069,7 +1070,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 	}
 
 	fn isValidSpawnLocation(self: *ServerWorld, wx: i32, wy: i32) bool {
-		const map = terrain.SurfaceMap.getOrGenerateFragment(wx, wy, 1);
+		const map = terrain.surface_map.getOrGenerateFragment(wx, wy, 1);
 		if (!map.getBiome(wx, wy).isValidPlayerSpawn) return false;
 		const height = map.getHeight(wx, wy);
 
@@ -1177,7 +1178,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		self.chunkManager.queueChunk(pos, source);
 	}
 
-	pub fn queueLightMap(self: *ServerWorld, pos: terrain.SurfaceMap.MapFragmentPosition, source: *User) void {
+	pub fn queueLightMap(self: *ServerWorld, pos: terrain.surface_map.MapFragmentPosition, source: *User) void {
 		self.chunkManager.queueLightMap(pos, source);
 	}
 
@@ -1197,7 +1198,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 	}
 
 	pub fn getBiome(_: *const ServerWorld, wx: i32, wy: i32, wz: i32) *const terrain.biomes.Biome {
-		const map = terrain.CaveBiomeMap.CaveBiomeMapView.init(main.stackAllocator, .{.wx = wx, .wy = wy, .wz = wz, .voxelSize = 1}, 1, 0);
+		const map = terrain.cave_biome_map.CaveBiomeMapView.init(main.stackAllocator, .{.wx = wx, .wy = wy, .wz = wz, .voxelSize = 1}, 1, 0);
 		defer map.deinit();
 		return map.getBiome(wx - map.pos.wx, wy - map.pos.wy, wz - map.pos.wz);
 	}
@@ -1226,8 +1227,12 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		return block;
 	}
 
+	const BlockUpdateFlags = struct {
+		updateNeighbors: bool = true,
+	};
+
 	/// Returns the actual block on failure
-	pub fn cmpxchgBlock(self: *ServerWorld, wx: i32, wy: i32, wz: i32, oldBlock: ?Block, _newBlock: Block) ?Block {
+	pub fn cmpxchgBlock(self: *ServerWorld, wx: i32, wy: i32, wz: i32, oldBlock: ?Block, _newBlock: Block, blockUpdateFlags: BlockUpdateFlags) ?Block {
 		main.sync.threadContext.assertCorrectContext(.server);
 		const baseChunk = ChunkManager.getOrGenerateChunkAndIncreaseRefCount(.{.wx = wx & ~@as(i32, chunk.chunkMask), .wy = wy & ~@as(i32, chunk.chunkMask), .wz = wz & ~@as(i32, chunk.chunkMask), .voxelSize = 1});
 		defer baseChunk.decreaseRefCount();
@@ -1294,6 +1299,7 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		for (userList) |user| {
 			main.network.protocols.block_update.send(user.conn, &.{.{.pos = .{wx, wy, wz}, .newBlock = newBlock, .blockEntityData = &.{}}});
 		}
+
 		// onBreak event
 		if (oldBlock) |block| {
 			if (block.typ != newBlock.typ) {
@@ -1304,7 +1310,9 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 				});
 			}
 		}
-		self.triggerNeighborBlockUpdates(wx, wy, wz);
+		if (blockUpdateFlags.updateNeighbors) {
+			self.triggerNeighborBlockUpdates(wx, wy, wz);
+		}
 
 		return null;
 	}
@@ -1327,8 +1335,8 @@ pub const ServerWorld = struct { // MARK: ServerWorld
 		}
 	}
 
-	pub fn updateBlock(self: *ServerWorld, wx: i32, wy: i32, wz: i32, newBlock: Block) void {
-		_ = self.cmpxchgBlock(wx, wy, wz, null, newBlock);
+	pub fn updateBlock(self: *ServerWorld, wx: i32, wy: i32, wz: i32, newBlock: Block, comptime blockUpdateFlags: BlockUpdateFlags) void {
+		_ = self.cmpxchgBlock(wx, wy, wz, null, newBlock, blockUpdateFlags);
 	}
 
 	pub fn queueChunkUpdateAndDecreaseRefCount(self: *ServerWorld, ch: *ServerChunk) void {

@@ -115,13 +115,6 @@ var closeTexture: Texture = undefined;
 var zoomInTexture: Texture = undefined;
 var zoomOutTexture: Texture = undefined;
 var pipeline: graphics.Pipeline = undefined;
-var windowUniforms: struct {
-	screen: c_int,
-	start: c_int,
-	size: c_int,
-	color: c_int,
-	scale: c_int,
-} = undefined;
 pub const WindowUniforms = extern struct {
 	start: [2]f32 align(8),
 	size: [2]f32 align(8),
@@ -130,14 +123,6 @@ pub const WindowUniforms = extern struct {
 	scale: f32,
 };
 pub var borderPipeline: graphics.Pipeline = undefined;
-pub var borderUniforms: struct {
-	screen: c_int,
-	start: c_int,
-	size: c_int,
-	color: c_int,
-	scale: c_int,
-	effectLength: c_int,
-} = undefined;
 pub const BorderUniforms = extern struct {
 	start: [2]f32 align(8),
 	size: [2]f32 align(8),
@@ -152,7 +137,6 @@ pub fn globalInit() void {
 		"assets/cubyz/shaders/ui/button.vert",
 		"assets/cubyz/shaders/ui/button.frag",
 		"",
-		&windowUniforms,
 		graphics.draw.SimpleVertex2D,
 		.{
 			.bindings = &.{.sampler(0, .{.fragment = true})},
@@ -167,7 +151,6 @@ pub fn globalInit() void {
 		"assets/cubyz/shaders/ui/window_border.vert",
 		"assets/cubyz/shaders/ui/window_border.frag",
 		"",
-		&borderUniforms,
 		graphics.draw.SimpleVertex2D,
 		.{
 			.rasterState = .{.cullMode = .none},
@@ -338,7 +321,7 @@ fn snapToOtherWindow(self: *GuiWindow) void {
 }
 
 fn positionRelativeToFrame(self: *GuiWindow) void {
-	const windowSize = main.Window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
+	const windowSize = main.window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
 	inline for (&self.relativePosition, 0..) |*relPos, i| {
 		// Snap to the center:
 		if (@abs(self.pos[i] + self.size[i] - windowSize[i]/2) <= snapDistance) {
@@ -417,7 +400,7 @@ pub fn update(self: *GuiWindow) void {
 
 pub fn updateSelected(self: *GuiWindow, mousePosition: Vec2f) void {
 	self.updateSelectedFn();
-	const windowSize = main.Window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
+	const windowSize = main.window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
 	if (self == grabbedWindow and windowMoving and (gui.reorderWindows or self.showTitleBar)) blk: {
 		const _grabPosition = grabPosition orelse break :blk;
 		self.relativePosition[0] = .{.ratio = undefined};
@@ -467,7 +450,7 @@ pub fn updateWindowPosition(self: *GuiWindow) void {
 		std.log.debug("Resized width to {d}px unscaled", .{self.contentSize[0]});
 	}
 	self.size = self.contentSize*@as(Vec2f, @splat(self.scale));
-	const windowSize = main.Window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
+	const windowSize = main.window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
 	inline for (self.relativePosition, 0..) |relPos, i| {
 		switch (relPos) {
 			.ratio => |ratio| {
@@ -516,7 +499,7 @@ pub fn updateWindowPosition(self: *GuiWindow) void {
 fn drawOrientationLines(self: *const GuiWindow, currentFrame: *graphics.vulkan.Frame) void {
 	const oldColor = draw.setColor(0x80000000);
 	defer draw.restoreColor(oldColor);
-	const windowSize = main.Window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
+	const windowSize = main.window.getWindowSize()/@as(Vec2f, @splat(gui.scale));
 	inline for (self.relativePosition, 0..) |relPos, i| _continue: {
 		switch (relPos) {
 			.ratio, .relativeToWindow => {
@@ -571,41 +554,29 @@ pub fn drawIcons(self: *const GuiWindow, currentFrame: *graphics.vulkan.Frame) v
 }
 
 pub fn render(self: *const GuiWindow, currentFrame: *graphics.vulkan.Frame, mousePosition: Vec2f) void {
-	if (self.hideIfMouseIsGrabbed and main.Window.grabbed) return;
+	if (self.hideIfMouseIsGrabbed and main.window.grabbed) return;
 	const oldTranslation = draw.setTranslation(self.pos);
 	const oldScale = draw.setScale(self.scale);
 	if (self.hasBackground) {
-		if (main.settings.launch_config.vulkanTestingMode) {
-			currentFrame.guiCommands.bindPipeline(currentFrame, pipeline, graphics.draw.getScissor());
-			currentFrame.guiCommands.bindDescriptors(pipeline, &.{
-				.{.image = .{.binding = 0, .image = backgroundTexture.vulkanImage}},
-			});
-			draw.customShadedRect(currentFrame, @as(WindowUniforms, undefined), pipeline, .{0, 0}, self.size/@as(Vec2f, @splat(self.scale)));
-		} else {
-			pipeline.bind(draw.getScissor());
-			backgroundTexture.bindTo(0);
-			draw.customShadedRectOpenGl(windowUniforms, .{0, 0}, self.size/@as(Vec2f, @splat(self.scale)));
-		}
+		currentFrame.guiCommands.bindPipeline(currentFrame, pipeline, graphics.draw.getScissor());
+		currentFrame.guiCommands.bindDescriptors(pipeline, &.{
+			.{.image = .{.binding = 0, .image = backgroundTexture.vulkanImage}},
+		});
+		draw.customShadedRect(currentFrame, @as(WindowUniforms, undefined), pipeline, .{0, 0}, self.size/@as(Vec2f, @splat(self.scale)));
 	}
 	self.renderFn(currentFrame);
 	if (self.rootComponent) |*component| {
 		component.render(currentFrame, (mousePosition - self.pos)/@as(Vec2f, @splat(self.scale)));
 	}
 	if (self.showTitleBar or gui.reorderWindows) {
-		if (main.settings.launch_config.vulkanTestingMode) {
-			currentFrame.guiCommands.bindPipeline(currentFrame, pipeline, graphics.draw.getScissor());
-			currentFrame.guiCommands.bindDescriptors(pipeline, &.{
-				.{.image = .{.binding = 0, .image = titleTexture.vulkanImage}},
-			});
-			draw.customShadedRect(currentFrame, @as(WindowUniforms, undefined), pipeline, .{0, 0}, .{self.size[0]/self.scale, titleBarHeight});
-		} else {
-			pipeline.bind(draw.getScissor());
-			titleTexture.bindTo(0);
-			draw.customShadedRectOpenGl(windowUniforms, .{0, 0}, .{self.size[0]/self.scale, titleBarHeight});
-		}
+		currentFrame.guiCommands.bindPipeline(currentFrame, pipeline, graphics.draw.getScissor());
+		currentFrame.guiCommands.bindDescriptors(pipeline, &.{
+			.{.image = .{.binding = 0, .image = titleTexture.vulkanImage}},
+		});
+		draw.customShadedRect(currentFrame, @as(WindowUniforms, undefined), pipeline, .{0, 0}, .{self.size[0]/self.scale, titleBarHeight});
 		self.drawIcons(currentFrame);
 	}
-	if (self.hasBackground or (!main.Window.grabbed and gui.reorderWindows)) {
+	if (self.hasBackground or (!main.window.grabbed and gui.reorderWindows)) {
 		const oldColor = draw.setColor(0xff2d2d2d);
 		defer draw.restoreColor(oldColor);
 		draw.rectBorder(currentFrame, .{-2, -2}, self.size/@as(Vec2f, @splat(self.scale)) + Vec2f{4, 4}, 2.0);
